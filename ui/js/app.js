@@ -426,7 +426,7 @@ function noteTabRoute() {
 
 /* Back to a page you scrolled (Follows, Boards, Pools, Trail): it is rebuilt from scratch, so remember where it was.
    Keyed by tab + history depth + hash, i.e. by the history entry itself. */
-const KEEP_SCROLL = ['boards', 'trail']; // Pools and Follows are kept whole instead, see mountPane()
+const KEEP_SCROLL = ['boards', 'trail', 'fa']; // fa: the Following list (the other Fur Affinity tabs scroll in their own grid) // Pools and Follows are kept whole instead, see mountPane()
 const pageScroll = new Map();
 let onScreen = null; // { key, view } of what applyRoute last put up
 const entryKey = () => `${activeTabId() || ''}|${navDepth}|${location.hash}`;
