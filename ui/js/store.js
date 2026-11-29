@@ -83,6 +83,7 @@ export const DEFAULTS = {
   notifyBoards: true,
   notifyPools: true,
   notifyNames: false, // say which followed artists posted, instead of just "your follows"
+  whatsNew: true, // show what changed once after an update
   autoUpdate: true, // look for a newer version on GitHub now and then
   savedClear: 'never', // never | monthly: forget posts saved more than 30 days ago (the list of saved posts is tiny, so the default keeps it forever)
   poolsTab: 'browse', // browse | library

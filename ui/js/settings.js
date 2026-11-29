@@ -437,7 +437,7 @@ export function openSettings(section) {
       h('div', { class: 'st-note' }, 'One page you don’t like never hides a whole comic: hide rules only take a pool out of the list when most of its pages match, and the matching pages are still veiled or hidden on their own.')),
     sec('sync', 'Sync', syncBox),
     isNative() && !isAndroid() ? sec('background', 'Background', bgBox) : null,
-    sec('updates', 'Updates', updBox, toggle('Check for updates automatically', 'autoUpdate', 'Looks at this project’s GitHub releases when the app opens. Nothing is installed without your say-so')),
+    sec('updates', 'Updates', updBox, toggle('Show what’s new after an update', 'whatsNew', 'A short list of changes, once per version: major work, small new things, then bug fixes'), toggle('Check for updates automatically', 'autoUpdate', 'Looks at this project’s GitHub releases when the app opens. Nothing is installed without your say-so')),
     sec('data', 'Data',
       toggle('Embed tags & source in saved files', 'embedMeta', 'Artist, tags, post link and the site’s MD5 go inside the image or video (XMP), so it can always be traced back'),
       h('div', { class: 'row-btns' },

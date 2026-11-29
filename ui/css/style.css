@@ -2173,3 +2173,17 @@ html.phone .walkbar .wb-back { flex: 0 0 52px; }
 
 .st-diag summary { cursor: pointer; }
 .st-log { margin: 8px 0; max-height: 260px; overflow: auto; padding: 10px 12px; background: var(--bg2); border: 1px solid var(--line); color: var(--dim); font: 500 11px/1.5 var(--f-mono); white-space: pre-wrap; word-break: break-word; user-select: text; }
+
+/* ---------- what's new popup ---------- */
+.wn { display: grid; gap: 16px; max-height: min(60vh, 460px); overflow: auto; padding-right: 4px; }
+.wn-g h4 { margin: 0 0 6px; font: 700 11px var(--f-mono); letter-spacing: .2em; text-transform: uppercase; color: var(--dim); }
+.wn-g.major h4 { color: var(--accent); }
+.wn-g.fixes h4 { color: var(--hot); }
+.wn-g ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.wn-g li { padding-left: 14px; position: relative; line-height: 1.45; overflow-wrap: anywhere; }
+.wn-g li::before { content: ''; position: absolute; left: 0; top: .6em; width: 6px; height: 6px; background: var(--dim); transform: skewX(-14deg); }
+.wn-g.major li { font-weight: 600; }
+.wn-g.major li::before { background: var(--accent); }
+.wn-g.fixes li::before { background: var(--hot); }
+.wn-g li small { font: 600 10px var(--f-mono); color: var(--faint); margin-right: 8px; letter-spacing: .06em; }
+.wn-g li.more { color: var(--faint); font-size: 12px; } .wn-g li.more::before { display: none; }
