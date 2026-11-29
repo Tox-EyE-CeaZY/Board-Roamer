@@ -14,10 +14,10 @@ import { reveal, openExternal } from './actions.js';
 import { checkForUpdate, installUpdate, onUpdate, appInfo, fetchReleases } from './updates.js';
 import { isPhone, isTouch, isAndroid, native } from './platform.js';
 import { isNative } from './titlebar.js';
+import { THEME_GROUPS } from './themes.js';
 
 let panel = null;
 
-const THEMES = [['night', 'Night Survey', '#0a1113', '#c8ff3d', 128], ['paper', 'Paper Chart', '#ece5d3', '#e8431c', 35], ['violet', 'Ultraviolet', '#0d0a18', '#ff5fd2', 335]];
 
 let offStatus = null, offUpd = null, offKey = null;
 export function closeSettings() {
@@ -364,7 +364,9 @@ export function openSettings(section) {
   const ta = h('textarea', { class: 'input mono', rows: 6, spellcheck: 'false', placeholder: 'one rule per line, e.g.\ngore\nscat -rating:e\nscore:<-5\nwolf solo #blur\n# comments start with #', oninput: () => setS('blacklist', ta.value.split('\n')) });
   ta.value = S('blacklist').join('\n');
 
-  const themeRow = h('div', { class: 'theme-row' }, THEMES.map(([id, name, bg, ac, hue]) => h('button', { class: 'theme-card' + (S('theme') === id ? ' on' : ''), style: `--tb:${bg};--ta:${ac}`, onclick: (e) => { setS('theme', id); setS('hue', hue); [...e.currentTarget.parentElement.children].forEach((c) => c.classList.toggle('on', c === e.currentTarget)); } }, h('i'), h('span', {}, name))));
+  const themeRow = h('div', { class: 'theme-groups' }, THEME_GROUPS.map(([group, list]) => h('div', {},
+    h('div', { class: 'theme-group' }, group),
+    h('div', { class: 'theme-row' }, list.map(([id, name, mode, bg, hue]) => h('button', { class: 'theme-card' + (S('theme') === id ? ' on' : ''), title: name, style: `--tb:${bg};--ta:oklch(${mode === 'dark' ? '.86 .2' : '.58 .21'} ${hue})`, onclick: () => { setS('theme', id); setS('hue', hue); themeRow.querySelectorAll('.theme-card').forEach((c) => c.classList.toggle('on', c.title === name)); } }, h('i'), h('span', {}, name)))))));
 
   body.append(
     sec('source', 'Source', provBox, credBox,
