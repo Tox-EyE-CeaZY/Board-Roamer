@@ -149,7 +149,7 @@ Turn on **Local** (Settings → Local) to browse the pictures and videos in fold
 - **Blacklist** with a click-to-reveal veil, or add `#blur` to a rule to blur instead of hide. The **Cloak** key (`` ` ``) instantly swaps the screen for a plain document. A comic is only hidden when most of its pages match, never because of one page.
 - **Tabs** (optional): open anything in a new tab, and each tab keeps its own search, results and place. Ctrl+T, Ctrl+W, Ctrl+Tab and Ctrl+Shift+T work like a browser.
 - **Right-click or long-press** nearly anything for a menu that fits.
-- **Three themes:** night, paper and violet, with an accent colour slider and an optional topographic backdrop.
+- **30 themes** in Settings → Look (dark, light and high contrast), each with an accent colour slider and an optional topographic backdrop.
 - **Press `?`** in the app for every shortcut and gesture.
 - **Backup:** Settings → Data → Export backup saves your boards, follows, trail and settings as one file.
 

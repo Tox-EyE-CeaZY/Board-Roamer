@@ -10,6 +10,7 @@ import { faSupported, faUserIn, faLink, faIndex, faUrl } from './fa.js';
 import { MultiFeed } from './multi.js';
 import { editSources } from './sources.js';
 import { getProvider, providerList, Feed, catName, linkToHash } from './providers.js';
+import { themeInfo } from './themes.js';
 import { initTopo, paintTopo } from './bg.js';
 import { Gallery } from './gallery.js';
 import { SearchBar } from './search.js';
@@ -1372,6 +1373,16 @@ function setProvider(id, rerun = true) {
   toast(`Source: ${prov.name}`, { ms: 1400 });
 }
 
+/* any CSS colour (oklch included) -> #rrggbb, for the system bars */
+function barColor(css) {
+  try {
+    const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    c.fillStyle = css; c.fillRect(0, 0, 1, 1);
+    const d = c.getImageData(0, 0, 1, 1).data;
+    return '#' + [d[0], d[1], d[2]].map((n) => n.toString(16).padStart(2, '0')).join('');
+  } catch { return '#0a1113'; }
+}
+
 function applyTheme() {
   const r = document.documentElement;
   r.dataset.theme = S('theme');
@@ -1379,9 +1390,10 @@ function applyTheme() {
   r.classList.toggle('no-topo', !S('topo'));
   r.classList.toggle('no-grain', !S('grain'));
   requestAnimationFrame(paintTopo);
-  const bar = { night: ['#0a1113', true], paper: ['#ece5d3', false], violet: ['#0d0a18', true] }[S('theme')] || ['#0a1113', true];
-  native.bars(bar[0], bar[1]);
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', bar[0]);
+  r.dataset.mode = themeInfo(S('theme'))[2];
+  const bar = barColor(themeInfo(S('theme'))[3]);
+  native.bars(bar, r.dataset.mode === 'dark');
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', bar);
 }
 
 function applyGalleryClasses() {
