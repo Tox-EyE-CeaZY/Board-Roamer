@@ -7,6 +7,7 @@ mod meta;
 mod os;
 mod proxy;
 mod sync;
+mod tls;
 mod updater;
 
 use rust_embed::RustEmbed;
