@@ -1996,9 +1996,9 @@ html.phone .walkbar .wb-back { flex: 0 0 52px; }
 .fa-banner b { color: var(--accent); }
 .fa-banner.fam-need { z-index: 760; border-left-color: var(--hot); animation: pop-in .18s var(--spring, ease) both; }
 /* the Fur Affinity panel (src/main.rs lays the real page over .fam-hole) */
-.fam { position: fixed; inset: 0; z-index: 750; display: grid; place-items: center; background: oklch(0.08 0.02 205 / .62); animation: pop-in .18s var(--ease, ease) both; }
+.fam { position: fixed; inset: 0; z-index: 750; display: grid; place-items: center; padding: 64px 0 24px; background: oklch(0.08 0.02 205 / .62); animation: pop-in .18s var(--ease, ease) both; }
 .fam[hidden] { display: none; }
-.fam-card { width: min(1100px, calc(100vw - 48px)); height: min(860px, calc(100vh - 48px)); display: flex; flex-direction: column; background: var(--bg); border: 1px solid var(--accent); box-shadow: 6px 6px 0 color-mix(in oklch, var(--accent) 38%, transparent); }
+.fam-card { width: min(1100px, calc(100vw - 48px)); height: min(860px, 100%); display: flex; flex-direction: column; background: var(--bg); border: 1px solid var(--accent); border-radius: 16px; overflow: hidden; box-shadow: 6px 6px 0 color-mix(in oklch, var(--accent) 38%, transparent); }
 .fam-bar { flex: none; height: 38px; display: flex; align-items: center; gap: 10px; padding-left: 14px; background: var(--bg2); border-bottom: 1px solid var(--line); font: 600 11.5px var(--f-mono); letter-spacing: .08em; color: var(--ink); }
 .fam-bar b { font-weight: 800; letter-spacing: .14em; }
 .fam-mark { width: 8px; height: 8px; background: var(--accent); transform: rotate(45deg); flex: none; }
@@ -2006,8 +2006,9 @@ html.phone .walkbar .wb-back { flex: 0 0 52px; }
 .fam-bar small { margin-left: auto; color: var(--faint); font: 500 10.5px var(--f-mono); letter-spacing: .04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fam-x { all: unset; box-sizing: border-box; width: 46px; align-self: stretch; display: grid; place-items: center; cursor: pointer; color: var(--dim); }
 .fam-x:hover { background: var(--hot); color: #fff; }
-.fam-hole { flex: 1; min-height: 0; background: var(--bg); }
-@media (max-width: 720px) { .fam-card { width: 100vw; height: 100vh; border-width: 0; box-shadow: none; } .fam-bar small { display: none; } }
+.fam-body { flex: 1; min-height: 0; display: flex; padding: 0 10px 10px; }
+.fam-hole { flex: 1; min-height: 0; border-radius: 6px; background: var(--bg2); }
+@media (max-width: 720px) { .fam { padding: 44px 0 0; } .fam-card { width: 100vw; height: 100%; border-radius: 16px 16px 0 0; box-shadow: none; } .fam-bar small { display: none; } }
 .st-fa .st-paste { margin: 6px 0 10px; font-size: 12.5px; color: var(--dim); }
 .st-fa .st-paste summary { cursor: pointer; }
 .vbtn.local, .ibtn.local { position: relative; }
