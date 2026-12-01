@@ -441,7 +441,7 @@ function renderUser(root, ctx, name, p) {
   const paintFollow = () => {
     const on = !!subs.find('fa', name);
     actions.replaceChildren(...[
-      h('button', { class: 'btn' + (on ? ' primary' : ''), title: 'Board Roamer’s own follow: new posts show up in Follows. It does not watch them on Fur Affinity', onclick: () => (follow(name, 'fa'), setTimeout(paintFollow, 50)), html: icon(on ? 'bellOn' : 'bell', 15) + `<span>${on ? 'Following' : 'Follow'}</span>` }),
+      h('button', { class: 'btn' + (on ? ' primary' : ''), title: 'Board Roamer’s own follow: new posts show up in Follows. Watching them on Fur Affinity follows them here too, but following here does not watch them there', onclick: () => (follow(name, 'fa'), setTimeout(paintFollow, 50)), html: icon(on ? 'bellOn' : 'bell', 15) + `<span>${on ? 'Following' : 'Follow'}</span>` }),
       home ? h('button', { class: 'btn fa-watch' + (watching ? ' primary' : ''), title: watching ? 'You watch them on Fur Affinity. Tap to stop watching' : 'Watch them on Fur Affinity (needs your sign-in)', onclick: async (e) => {
         if (!faState.loggedIn) return toast('Sign in to Fur Affinity first (Settings > Fur Affinity)', { ms: 2600 }), faLogin();
         const b = e.currentTarget;
@@ -450,7 +450,12 @@ function renderUser(root, ctx, name, p) {
         const want = !watching;
         b.querySelector('span').textContent = want ? 'Watching…' : 'Unwatching…'; // stays until Fur Affinity has answered (up to a minute)
         const r = await faWatchAct(name, want).catch((err) => ({ ok: false, error: err.message }));
-        if (r.ok) (watching = r.watching), toast(watching ? 'Now watching ' + pretty(name) : 'No longer watching ' + pretty(name), { ms: 2400 });
+        if (r.ok) {
+          watching = r.watching;
+          // watching on Fur Affinity also follows in Board Roamer (already followed: left alone). Unwatching keeps the follow.
+          if (watching && !subs.find('fa', name)) follow(name, 'fa');
+          else toast(watching ? 'Now watching ' + pretty(name) : 'No longer watching ' + pretty(name) + ' (still in your Follows)', { ms: 2400 });
+        }
         else toast((r.error || 'That did not work') + '. Nothing was changed on Fur Affinity.', { kind: 'err', ms: 6000 });
         paintFollow();
       }, html: icon(watching ? 'check' : 'eye', 15) + `<span>${watching ? 'Watched' : 'Watch'}</span>` }) : null,
