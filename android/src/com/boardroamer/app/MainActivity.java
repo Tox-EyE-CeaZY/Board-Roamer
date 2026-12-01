@@ -135,6 +135,7 @@ public class MainActivity extends Activity {
     }
 
     @Override public void onBackPressed() {
+        if (Fa.back()) return; // the Fur Affinity panel is laid over the app: Back closes it first
         web.evaluateJavascript("String(!!(window.__back && window.__back()))", v -> {
             if (v == null || !v.contains("true")) moveTaskToBack(true);
         });

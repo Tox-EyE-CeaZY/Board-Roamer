@@ -45,7 +45,7 @@ const hashOf = (path, params = {}) => {
 let banner = null;
 export function initFaBanner() {
   if (banner || !faSupported()) return;
-  banner = h('button', { class: 'fa-banner', hidden: true, onclick: () => faVerify(faState.challengeUrl).then(() => toast('A Fur Affinity window opened. Finish the check there; this closes by itself.', { ms: 4200 })) },
+  banner = h('button', { class: 'fa-banner', hidden: true, onclick: () => faVerify(faState.challengeUrl).then(() => toast('Fur Affinity’s check opened here. Finish it; this closes by itself.', { ms: 4200 })) },
     h('i', { html: icon('info', 15) }), h('span', {}, 'Fur Affinity needs a quick check. ', h('b', {}, 'Tap to verify')));
   document.body.append(banner);
   on('fa-state', () => (banner.hidden = !faState.challenge));
@@ -312,7 +312,7 @@ function followingPane(ctx) {
       ]);
     } });
     tools.replaceChildren(...[
-      fl.length ? h('button', { class: 'btn primary', title: 'Look for new submissions from the artists you follow', html: icon('refresh', 15) + '<span>Check for new</span>', onclick: check }) : h('button', { class: 'btn primary', title: 'Reads the watch list page you can see in the Fur Affinity window, once, when you tap', html: icon('download', 15) + '<span>Import my watch list</span>', onclick: () => importWatchList(paint) }),
+      fl.length ? h('button', { class: 'btn primary', title: 'Look for new submissions from the artists you follow', html: icon('refresh', 15) + '<span>Check for new</span>', onclick: check }) : h('button', { class: 'btn primary', title: 'Reads the watch list page you can see in the Fur Affinity panel, once, when you tap', html: icon('download', 15) + '<span>Import my watch list</span>', onclick: () => importWatchList(paint) }),
       more,
     ]);
     wrap.replaceChildren(
@@ -358,7 +358,7 @@ async function importWatchList(done) {
   let timer = 0;
   const auto = h('button', { class: 'btn primary', html: icon('download', 15) + '<span>Open my watch list and import it</span>', onclick: async () => {
     auto.disabled = true;
-    status.textContent = 'A Fur Affinity window opened. Sign in there if it asks; the list is read once the page shows it.';
+    status.textContent = 'Fur Affinity opened here. Sign in there if it asks; the list is read once the page shows it.';
     await faWatchStart();
     clearInterval(timer);
     const t0 = Date.now();
@@ -369,7 +369,7 @@ async function importWatchList(done) {
     }, 1500);
   } });
   const body = h('div', { class: 'dlg-text' },
-    h('p', {}, 'Board Roamer opens your own watch list page in its Fur Affinity window, the same page you would open yourself, and reads the names you see there. It visits the list (one page at a time, a second apart, if it has several pages) only when you tap, and follows nothing until you confirm the list.'),
+    h('p', {}, 'Board Roamer opens your own watch list page in a Fur Affinity panel, the same page you would open yourself, and reads the names you see there. It visits the list (one page at a time, a second apart, if it has several pages) only when you tap, and follows nothing until you confirm the list.'),
     h('div', { class: 'row-btns' }, auto, h('button', { class: 'btn', onclick: () => openExternal(P_BUDDY), html: icon('external', 14) + '<span>Open it in my browser</span>' })),
     status,
     h('details', {}, h('summary', {}, 'Or paste the page by hand'), h('p', { class: 'st-note' }, 'Select the whole watch list page in your browser (Ctrl+A), copy it (Ctrl+C), and paste it here. The artists are read from the page’s links.'), area),
@@ -804,7 +804,7 @@ export function faSettingsBox(rerender) {
     const sign = faState.connected
       ? [h('div', { class: 'st-row' }, h('div', {}, h('b', {}, faState.loggedIn === false ? 'Sign-in expired' : faState.me ? `Signed in as ${faState.me}` : 'Signed in'), h('small', {}, 'Your session stays on this computer. Board Roamer never sees your password, and it is never synced')),
         h('div', { class: 'row-btns' }, h('button', { class: 'btn', onclick: () => faLogin() }, 'Sign in again'), h('button', { class: 'btn', onclick: async () => { const { faDisconnect } = await import('./fa.js'); await faDisconnect(); paint(); toast('Disconnected from Fur Affinity', { ms: 1600 }); } }, 'Disconnect')))]
-      : [h('div', { class: 'st-row' }, h('div', {}, h('b', {}, 'Sign in to Fur Affinity'), h('small', {}, 'A window opens on Fur Affinity’s own login page. Board Roamer only keeps the session it gives, so Mature and Adult art can show')),
+      : [h('div', { class: 'st-row' }, h('div', {}, h('b', {}, 'Sign in to Fur Affinity'), h('small', {}, 'Fur Affinity’s own login page opens inside Board Roamer. Board Roamer only keeps the session it gives, so Mature and Adult art can show')),
         h('button', { class: 'btn primary', onclick: async () => { await faLogin(); const t = setInterval(async () => { await faStatus(); if (faState.connected || !box.isConnected) { clearInterval(t); paint(); } }, 1500); } }, 'Sign in'))];
     const paste = h('details', { class: 'st-paste' }, h('summary', {}, 'Or paste the two cookies by hand'),
       h('p', { class: 'st-note' }, 'In a browser signed in to Fur Affinity, copy the values of the cookies named a and b. They are kept on this computer only.'),
