@@ -2173,3 +2173,38 @@ html.phone .walkbar .wb-back { flex: 0 0 52px; }
 
 .st-diag summary { cursor: pointer; }
 .st-log { margin: 8px 0; max-height: 260px; overflow: auto; padding: 10px 12px; background: var(--bg2); border: 1px solid var(--line); color: var(--dim); font: 500 11px/1.5 var(--f-mono); white-space: pre-wrap; word-break: break-word; user-select: text; }
+
+/* ------------------------------------------------------------ settings: every control group lives on a corner-cut panel */
+.st-sec { gap: 10px; border-bottom: 0; padding-bottom: 14px; }
+.sync-box, .bg-box, .upd-box { gap: 10px; }
+.st-sec > :is(.st-row, .row-btns, .theme-groups, .prov-list, .star-list, .st-local, .upd-new),
+:is(.sync-box, .bg-box, .upd-box, .st-local) > :is(.st-row, .row-btns, .pair-qr, .upd-new, .upd-ver, .rel-list),
+.st-panel {
+  --c: 12px; --bd: var(--line2); --fill: var(--bg3);
+  position: relative; isolation: isolate; background: var(--bd); padding: 14px 18px; margin: 0;
+  clip-path: polygon(var(--c) 0, 100% 0, 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, 0 100%, 0 var(--c));
+  animation: pop-in .25s var(--ease) backwards;
+}
+.st-sec > :is(.st-row, .row-btns, .theme-groups, .prov-list, .star-list, .st-local, .upd-new)::before,
+:is(.sync-box, .bg-box, .upd-box, .st-local) > :is(.st-row, .row-btns, .pair-qr, .upd-new, .upd-ver, .rel-list)::before,
+.st-panel::before {
+  content: ''; position: absolute; inset: 1px; z-index: -1; background: var(--fill); pointer-events: none;
+  clip-path: polygon(calc(var(--c) - .4px) 0, 100% 0, 100% calc(100% - var(--c) + .4px), calc(100% - var(--c) + .4px) 100%, 0 100% , 0 calc(var(--c) - .4px));
+}
+.st-sec > .row-btns, :is(.sync-box, .bg-box, .upd-box) > .row-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.upd-new { --bd: var(--accent); }
+/* the desktop two-column rows had their own dividers: the panel replaces them */
+.settings.wide .st-sec > .st-row, .settings.wide :is(.sync-box, .bg-box, .upd-box, .st-local) > .st-row { border-top: 0; padding: 14px 18px; }
+.settings .st-row .btn, .settings .row-btns .btn:not(.primary):not(.danger) { background: var(--bg2); }
+@media (hover: hover) { .settings .st-row .btn:hover, .settings .row-btns .btn:not(.primary):not(.danger):hover { background: var(--accent); } }
+.st-note { padding: 2px 4px 4px; }
+.st-sec h3 { margin-bottom: 4px; }
+.st-body.single .st-sec { padding-top: 14px; }
+.st-wait { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.st-wait small { flex: 1 1 200px; }
+@media (max-width: 760px) { .st-sec > .st-row, :is(.sync-box, .bg-box, .upd-box) > .st-row { padding: 12px 14px; } }
+.settings.phone-nav .st-row:not(.col) { flex-wrap: wrap; }
+.settings.phone-nav .st-row > .input { flex: 1 1 160px; min-width: 0; width: auto; }
+.settings.phone-nav .st-sec > .row-btns, .settings.phone-nav :is(.sync-box, .bg-box, .upd-box) > .row-btns { padding: 12px 14px; }
+.settings.phone-nav .row-btns .btn { margin: 0; }
+html.phone .settings .st-sec > .st-row, html.phone .settings :is(.sync-box, .bg-box, .upd-box, .st-local) > .st-row { padding: 12px 14px; }

@@ -147,7 +147,7 @@ dependencies = [
 
 [[package]]
 name = "board-roamer"
-version = "3.4.2"
+version = "3.4.3"
 dependencies = [
  "base64 0.22.1",
  "getrandom 0.4.3",

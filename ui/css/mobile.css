@@ -200,7 +200,7 @@ html.phone .st-head { padding: 12px 8px 4px 18px; } html.phone .st-head h2 { fon
 html.phone .st-body { padding: 4px 18px calc(var(--safe-b) + 40px); }
 html.phone .two { grid-template-columns: 1fr; }
 html.phone .theme-row { grid-template-columns: repeat(3, 1fr); gap: 6px; } html.phone .theme-card span { font-size: 9.5px; }
-html.phone .st-row { padding: 12px 0; gap: 14px; }
+html.phone .st-row { padding: 12px 14px; gap: 14px; }
 html.phone .row-btns .btn { flex: 1 1 auto; justify-content: center; }
 
 /* dialogs, toasts, help */
