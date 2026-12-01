@@ -47,6 +47,8 @@ final class FaNet {
         return p.length() > 80 ? p.substring(0, 80) : p;
     }
     private static volatile boolean challenged;
+    private static volatile String lastChallengePath = "";
+    private static volatile long lastChallengeAt = 0;
 
     private FaNet() {}
 
@@ -195,7 +197,11 @@ final class FaNet {
     static volatile Fetcher fetcher;
 
     private static Page challengePage(String where) {
-        if (!challenged) { challenged = true; log("Cloudflare check on " + logPath(where) + ", clearance cookie sent: " + cleared()); }
+        // logged again when the page or the minute changes, so a check that stays after a passed window shows in the log
+        String lp = logPath(where);
+        long now = System.currentTimeMillis();
+        if (!challenged || !lp.equals(lastChallengePath) || now - lastChallengeAt > 60_000) { log("Cloudflare check on " + lp + ", clearance cookie sent: " + cleared()); lastChallengePath = lp; lastChallengeAt = now; }
+        challenged = true;
         Page p = json(503, "{\"error\":\"Fur Affinity needs a quick check in a browser window\",\"challenge\":true}");
         p.headers.put("X-BR-FA", "challenge");
         return p;

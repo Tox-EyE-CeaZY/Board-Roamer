@@ -7,7 +7,9 @@ description = "A stylish multi-booru board viewer (e621 first)"
 [dependencies]
 tao = "0.34"
 wry = "0.53"
-tiny_http = { version = "0.12", features = ["ssl-rustls"] }
+tiny_http = "0.12"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rustls-pki-types = { version = "1", features = ["std"] }
 ureq = { version = "2", features = ["json"] }
 serde_json = "1"
 rust-embed = "8"

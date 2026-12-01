@@ -22,7 +22,7 @@ use std::{
     thread,
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
-use tiny_http::{Header, Method, Request, Response, Server, SslConfig};
+use tiny_http::{Header, Method, Request, Response, Server};
 
 const FIRST_PORT: u16 = 4622;
 const MAX_BODY: u64 = 64 * 1024 * 1024;
@@ -71,6 +71,8 @@ struct State {
     port: u16,
     rev: u64,
     server: Option<Arc<Server>>,
+    /// Stops the TLS front door (and the port it listens on, so it can be woken to notice).
+    tls_stop: Option<(Arc<std::sync::atomic::AtomicBool>, u16)>,
     devices: HashMap<String, Dev>,
     fails: Vec<Instant>,
     /// The desktop's logins, held in memory only, for ONE new device to collect when it first connects.
@@ -225,6 +227,7 @@ pub fn init(dir: PathBuf) {
         port: cfg["port"].as_u64().unwrap_or(FIRST_PORT as u64) as u16,
         rev: cfg["rev"].as_u64().unwrap_or(0),
         server: None,
+        tls_stop: None,
         devices: HashMap::new(),
         fails: Vec::new(),
         creds: None,
@@ -243,21 +246,27 @@ fn start_listener() -> Result<u16, String> {
         return Ok(s.port);
     }
     let first = if s.port >= FIRST_PORT && s.port < FIRST_PORT + 40 { s.port } else { FIRST_PORT };
+    let Ok(cfg) = crate::tls::config(&s.cert_pem, &s.key_pem) else { return Err("could not load this computer's certificate".into()) };
     let mut bound = None;
     for p in (first..first + 20).chain(FIRST_PORT..FIRST_PORT + 20) {
-        let ssl = SslConfig { certificate: s.cert_pem.clone(), private_key: s.key_pem.clone() };
-        if let Ok(srv) = Server::https(("0.0.0.0", p), ssl) {
-            bound = Some((srv, p));
+        if let Ok(l) = std::net::TcpListener::bind(("0.0.0.0", p)) {
+            bound = Some((l, p));
             break;
         }
     }
-    let Some((srv, port)) = bound else { return Err("could not open a network port".into()) };
+    let Some((listener, port)) = bound else { return Err("could not open a network port".into()) };
+    // tiny_http serves plain HTTP on a loopback-only port; the TLS front door forwards decrypted connections to it
+    let Ok(srv) = Server::http(("127.0.0.1", 0)) else { return Err("could not open a network port".into()) };
+    let Some(inner_port) = srv.server_addr().to_ip().map(|a| a.port()) else { return Err("could not open a network port".into()) };
     let srv = Arc::new(srv);
+    let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
     s.port = port;
     s.server = Some(srv.clone());
+    s.tls_stop = Some((stop.clone(), port));
     save_config(&s);
     advertise(&mut s);
     drop(s);
+    thread::spawn(move || crate::tls::serve(listener, inner_port, cfg, stop));
     thread::spawn(move || {
         for rq in srv.incoming_requests() {
             thread::spawn(move || net_request(rq));
@@ -269,8 +278,13 @@ fn start_listener() -> Result<u16, String> {
 fn stop_listener() {
     let mut s = st();
     let srv = s.server.take();
+    let tls = s.tls_stop.take();
     unadvertise(&mut s);
     drop(s);
+    if let Some((stop, port)) = tls {
+        stop.store(true, std::sync::atomic::Ordering::SeqCst);
+        let _ = std::net::TcpStream::connect_timeout(&std::net::SocketAddr::from(([127, 0, 0, 1], port)), Duration::from_secs(1)); // wake the accept loop
+    }
     if let Some(s) = srv {
         s.unblock();
     }
@@ -417,7 +431,7 @@ fn pair_request(mut rq: Request) {
 
 /// A phone says where its own folder server listens, and whether it shares.
 fn device_announce(mut rq: Request, name: String) {
-    let ip = rq.remote_addr().map(|a| a.ip().to_string());
+    let ip = rq.remote_addr().and_then(|a| crate::tls::peer_ip(a.port())).map(|ip| ip.to_string());
     let mut body = String::new();
     let _ = rq.as_reader().take(1024).read_to_string(&mut body);
     let v: serde_json::Value = serde_json::from_str(&body).unwrap_or_default();

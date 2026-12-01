@@ -81,9 +81,20 @@ final class Fa {
                 if (post) FaNet.logClear();
                 return json(200, post ? "{\"ok\":true}" : FaNet.logJson());
             case "/fa/login": if (post) FaNet.log("sign-in window requested");
-                if (post) open(LOGIN, null, false); return json(200, "{\"ok\":true}");
-            case "/fa/verify": if (post) FaNet.log("quick-check window requested");
-                if (post) open(VERIFY, null, false); return json(200, "{\"ok\":true}");
+                if (post) open(LOGIN, null, false, null); return json(200, "{\"ok\":true}");
+            case "/fa/verify": {
+                // the check is passed on the page that was blocked (a check can be set on one page and not another), when the app says which
+                String at = args.optString("url", "");
+                String start = null;
+                String host = Net.hostOf(at);
+                if (FaNet.isPageHost(host) && at.startsWith("https://")) {
+                    String pth = at.substring(at.indexOf(host) + host.length());
+                    if (FaNet.pathAllowed(pth)) start = at;
+                }
+                if (post) FaNet.log("quick-check window requested" + (start != null ? " for " + FaNet.logPath(start) : ""));
+                if (post) open(VERIFY, null, false, start);
+                return json(200, "{\"ok\":true}");
+            }
             case "/fa/paste": {
                 String a = args.optString("a", "").trim(), b = args.optString("b", "").trim();
                 if (!(FaNet.sane(a) && FaNet.sane(b))) return json(400, "{\"error\":\"Those do not look like the two cookie values (a and b).\"}");
@@ -92,14 +103,14 @@ final class Fa {
                 return json(200, status());
             }
             case "/fa/watch":
-                if (post) { watchNames = null; open(WATCH, null, false); return json(200, "{\"ok\":true}"); }
+                if (post) { watchNames = null; open(WATCH, null, false, null); return json(200, "{\"ok\":true}"); }
                 { JSONArray n = watchNames; watchNames = null; return json(200, "{\"names\":" + (n == null ? "null" : n.toString()) + "}"); }
             case "/fa/act":
                 if (post) {
                     String user = args.optString("user", "").toLowerCase(java.util.Locale.ROOT);
                     if (!validUser(user)) return json(400, "{\"error\":\"bad user\"}");
                     actResult = null;
-                    open(ACT, user, args.optBoolean("watch", true));
+                    open(ACT, user, args.optBoolean("watch", true), null);
                     return json(200, "{\"ok\":true}");
                 }
                 { JSONObject r = actResult; actResult = null; return json(200, "{\"result\":" + (r == null ? "null" : r.toString()) + "}"); }
@@ -176,6 +187,25 @@ final class Fa {
         else if (tries < 60) UI.postDelayed(() -> runInReader(js, tries + 1), 100);
     }
 
+    /** For the log: what the page reader sends, never a value (cookie names and lengths, whether its engine matches the check window's). */
+    private static String readerState() {
+        try {
+            String have = CookieManager.getInstance().getCookie(WWW);
+            StringBuilder sb = new StringBuilder("; reader cookies:");
+            if (have == null || have.isEmpty()) sb.append(" none");
+            else for (String part : have.split(";")) {
+                String t = part.trim();
+                int eq = t.indexOf('=');
+                if (eq > 0) sb.append(' ').append(t, 0, eq).append('(').append(t.length() - eq - 1).append(')');
+            }
+            String[] s = FaNet.snapshot();
+            sb.append("; saved clearance ").append(FaNet.sane(s[2]) ? "ok(" + s[2].length() + ")" : s[2].isEmpty() ? "none" : "rejected(" + s[2].length() + ")");
+            String ruaStr = fw != null ? fw.getSettings().getUserAgentString() : "";
+            sb.append("; reader UA ").append(ruaStr.equals(s[3]) ? "same as the window's" : s[3].isEmpty() ? "window's unknown" : "differs from the window's");
+            return sb.toString();
+        } catch (RuntimeException e) { return ""; }
+    }
+
     /** One page, read by the web view that passes Cloudflare's check. Null when that cannot be done (the plain request is used then). */
     static FaNet.Page browserFetch(String target) {
         if (act == null || act.isFinishing() || readerBroken) return null;
@@ -184,7 +214,7 @@ final class Fa {
             CountDownLatch latch = new CountDownLatch(1);
             fwLatch = latch;
             final String js = "(function(){var u=" + JSONObject.quote(target) + ";fetch(u,{credentials:'include',headers:{'Accept':'text/html,application/xhtml+xml'}})"
-                + ".then(function(r){return r.text().then(function(t){BRF.done(JSON.stringify({s:r.status,u:r.url,m:r.headers.get('cf-mitigated')||'',t:t}))})})"
+                + ".then(function(r){return r.text().then(function(t){BRF.done(JSON.stringify({s:r.status,u:r.url,m:r.headers.get('cf-mitigated')||'',x:r.headers.get('cf-ray')||'',t:t}))})})"
                 + ".catch(function(e){BRF.done(JSON.stringify({s:0,e:String(e)}))})})()";
             try {
                 UI.post(() -> {
@@ -203,7 +233,7 @@ final class Fa {
                 JSONObject o = new JSONObject(raw);
                 int status = o.optInt("s", 0);
                 if (status == 0) { FaNet.log("page reader failed for " + FaNet.logPath(target) + ": " + o.optString("e", "").replaceAll("https?://\\S+", "")); return null; }
-                if (status >= 400 || "challenge".equalsIgnoreCase(o.optString("m", ""))) FaNet.log("page reader: " + FaNet.logPath(target) + " answered HTTP " + status + ", cf-mitigated: " + o.optString("m", "none"));
+                if (status >= 400 || "challenge".equalsIgnoreCase(o.optString("m", ""))) FaNet.log("page reader: " + FaNet.logPath(target) + " answered HTTP " + status + ", cf-mitigated: " + o.optString("m", "none") + ", cf-ray " + o.optString("x", "-").replaceAll("[^A-Za-z0-9-]", "") + readerState());
                 return FaNet.fromBrowser(status, o.optString("u", ""), "challenge".equalsIgnoreCase(o.optString("m", "")), o.optString("t", ""));
             } catch (Exception e) {
                 return null;
@@ -212,12 +242,12 @@ final class Fa {
     }
 
     /* ------------------------------------------------------------------ the window */
-    private static void open(int mode, String user, boolean want) {
+    private static void open(int mode, String user, boolean want, String startUrl) {
         UI.post(() -> {
             if (act == null || act.isFinishing()) return;
             closeWin();
             FaNet.log("window opened: " + (mode == ACT ? "watch/unwatch" : mode == WATCH ? "watch list" : mode == LOGIN ? "sign-in" : "quick check"));
-            try { win = new Win(mode, user, want); } catch (RuntimeException e) { win = null; }
+            try { win = new Win(mode, user, want, startUrl); } catch (RuntimeException e) { win = null; }
         });
     }
 
@@ -241,7 +271,7 @@ final class Fa {
 
         String guess(int vr, int pg) { return vr == 1 ? WWW + "controls/buddylist/?page=" + pg : WWW + "controls/buddylist/" + pg + "/"; }
 
-        Win(int mode, String user, boolean want) {
+        Win(int mode, String user, boolean want, String startUrl) {
             this.mode = mode; this.user = user; this.want = want;
             web = new WebView(act);
             WebSettings s = web.getSettings();
@@ -254,7 +284,7 @@ final class Fa {
                 @Override public void onPageFinished(WebView v, String url) { probe(); }
             });
             if (mode != ACT) show();
-            String start = mode == ACT ? WWW + "user/" + user + "/" : mode == WATCH ? WWW + "controls/buddylist/" : mode == LOGIN ? WWW + "login/" : WWW;
+            String start = mode == ACT ? WWW + "user/" + user + "/" : mode == WATCH ? WWW + "controls/buddylist/" : mode == LOGIN ? WWW + "login/" : startUrl != null ? startUrl : WWW;
             web.loadUrl(start);
             if (mode == ACT) UI.postDelayed(() -> { if (win == this && !finished) fail("Fur Affinity did not answer in time"); }, 60_000);
         }
@@ -362,6 +392,7 @@ final class Fa {
                 else if (p.startsWith("b=")) b = p.substring(2);
                 else if (p.startsWith("cf_clearance=")) cf = p.substring(13);
             }
+            if (cf != null && !FaNet.sane(cf)) FaNet.log("clearance cookie not usable: " + cf.length() + " characters (checked for length and characters only)");
             if (FaNet.setFromWindow(a, b, cf, web.getSettings().getUserAgentString())) persist();
             String title = v.optString("title", "").toLowerCase(java.util.Locale.ROOT);
             boolean checking = title.startsWith("just a moment") || title.contains("attention required");
