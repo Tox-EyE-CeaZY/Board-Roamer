@@ -62,7 +62,7 @@ export function faUserIn(urls) {
 }
 
 /* ------------------------------------------------------------------ state shared with the screens */
-export const faState = { connected: false, cleared: false, gen: 0, loggedIn: null, me: '', online: null, challenge: false, backoff: 0 };
+export const faState = { connected: false, cleared: false, gen: 0, loggedIn: null, me: '', online: null, challenge: false, challengeUrl: '', backoff: 0 };
 const touch = () => emit('fa-state', faState);
 
 export async function faStatus() {
@@ -76,7 +76,8 @@ export async function faStatus() {
 // the arguments also travel in the address (`q`): Android's webview gives its request handler no request body
 export const faPost = (path, body) => fetch('/fa/' + path + (body ? '?q=' + encodeURIComponent(JSON.stringify(body)) : ''), { method: 'POST', body: body ? JSON.stringify(body) : undefined }).then((r) => r.json().catch(() => ({})));
 export const faLogin = () => faPost('login');
-export const faVerify = () => faPost('verify');
+/** `url`: the page the check was met on, so the window passes it there (a check can be set on one page and not another). */
+export const faVerify = (url) => faPost('verify', url ? { url } : undefined);
 /** Opens the person's own watch list in the Fur Affinity window (they sign in there if asked); the names come back through `faWatchNames`. */
 export const faWatchStart = () => faPost('watch');
 export const faWatchNames = () => fetch('/fa/watch').then((r) => r.json()).then((j) => j.names || null).catch(() => null);
@@ -190,6 +191,7 @@ async function startChallenge(url) {
   if (faState.challenge) return;
   const gen0 = faState.gen;
   faState.challenge = true;
+  faState.challengeUrl = url || '';
   faLog(`check detected on ${where(url)}: waiting for the person to pass it (session ${gen0}, signed in ${faState.connected}, check cookie ${faState.cleared})`);
   touch();
   clearInterval(pollTimer);
@@ -210,6 +212,7 @@ export function endChallenge() {
   clearInterval(pollTimer);
   if (!faState.challenge) return;
   faState.challenge = false;
+  faState.challengeUrl = '';
   faLog('check over: waiting requests continue');
   touch();
   waiters.splice(0).forEach((r) => r());

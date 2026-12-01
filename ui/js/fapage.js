@@ -45,7 +45,7 @@ const hashOf = (path, params = {}) => {
 let banner = null;
 export function initFaBanner() {
   if (banner || !faSupported()) return;
-  banner = h('button', { class: 'fa-banner', hidden: true, onclick: () => faVerify().then(() => toast('A Fur Affinity window opened. Finish the check there; this closes by itself.', { ms: 4200 })) },
+  banner = h('button', { class: 'fa-banner', hidden: true, onclick: () => faVerify(faState.challengeUrl).then(() => toast('A Fur Affinity window opened. Finish the check there; this closes by itself.', { ms: 4200 })) },
     h('i', { html: icon('info', 15) }), h('span', {}, 'Fur Affinity needs a quick check. ', h('b', {}, 'Tap to verify')));
   document.body.append(banner);
   on('fa-state', () => (banner.hidden = !faState.challenge));
