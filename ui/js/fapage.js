@@ -295,7 +295,10 @@ function renderHome(root, ctx, p) {
   return grid.gal;
 }
 
+let keepOrder = null; // the Following list as it was when an artist was opened: Back shows it in that same order (opening them clears their "new", which would move them)
 function followingPane(ctx) {
+  const frozen = keepOrder;
+  keepOrder = null;
   const wrap = h('div', { class: 'fa-follow' });
   const tools = h('div', { class: 'fa-ftools' }); // lives in the toolbar row above
   const list = () => subs.all().filter((f) => f.p === 'fa');
@@ -318,7 +321,7 @@ function followingPane(ctx) {
     wrap.replaceChildren(
       fl.length ? null : h('p', { class: 'fa-fl-intro' }, 'You are not following anyone from Fur Affinity yet. Open an artist and tap Follow, or import your watch list. Following is Board Roamer’s own list; Fur Affinity’s watch feed opens on the site.'),
       paused.length ? h('p', { class: 'fa-fl-note', title: 'Fur Affinity asks apps to stay away while it is busy. Checks continue by themselves.' }, `Fur Affinity is busy, so checking is paused for ${paused.length === fl.length ? 'everyone' : paused.length + ' of ' + fl.length + ' artists'}. It continues by itself.`) : null,
-      h('div', { class: 'fa-fl-grid' }, fl.sort((a, b) => (b.newCount || 0) - (a.newCount || 0) || a.t.localeCompare(b.t)).map((f) => h('button', { class: 'fa-fl', 'data-fa-user': f.t, onclick: () => ctx.go(hashOf('/user/' + enc(f.t))) },
+      h('div', { class: 'fa-fl-grid' }, fl.sort((a, b) => (frozen ? (frozen.indexOf(a.id) + 1 || 1e9) - (frozen.indexOf(b.id) + 1 || 1e9) : 0) || (b.newCount || 0) - (a.newCount || 0) || a.t.localeCompare(b.t)).map((f) => h('button', { class: 'fa-fl', 'data-fa-user': f.t, onclick: () => ((keepOrder = [...wrap.querySelectorAll('.fa-fl')].map((e) => subs.find('fa', e.dataset.faUser)?.id)), ctx.go(hashOf('/user/' + enc(f.t)))) },
         h('span', { class: 'fa-fl-thumbs' + (f.thumbs?.length ? '' : ' empty'), 'data-i': f.thumbs?.length ? '' : (f.t[0] || '?').toUpperCase() }, (f.thumbs || []).slice(0, 3).map((u) => cachedImg(u))),
         h('b', {}, pretty(f.t)), h('small', {}, f.err && !isPaused(f) ? f.err : f.newCount ? `${f.newCount} new${f.latestAt ? ' · latest ' + ago(f.latestAt) : ''}` : f.latestAt ? 'latest ' + ago(f.latestAt) : f.checked ? 'nothing posted' : 'tap Check for new')))));
   };
@@ -432,6 +435,8 @@ function renderUser(root, ctx, name, p) {
   const tab = ['profile', 'gallery', 'scraps', 'favs', 'folders', 'folder'].includes(p.get('t')) ? p.get('t') : 'profile';
   const home = tab === 'profile';
   const prov = getProvider('fa');
+  const followed = subs.find('fa', name);
+  if (followed) subs.markSeen(followed.id); // you are looking at them now: their "new" count is cleared
   const title = h('h1', {}, pretty(name));
   const sub = h('p', { class: 'fa-sub' }, '@' + name);
   const avatar = h('div', { class: 'fa-av' }, h('span', {}, name.slice(0, 1).toUpperCase()));

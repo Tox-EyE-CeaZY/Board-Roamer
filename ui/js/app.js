@@ -390,7 +390,7 @@ function restoreRoam(r) {
 
 /** The content may still be arriving (pages render async): keep trying for a moment. */
 function restoreScroll(top) {
-  if (!top) return;
+  if (top == null) return; // 0 is a position too: coming back to a page that was at the top must not inherit the scroll of the page that covered it
   let tries = 0;
   const step = () => {
     const el = scrollEl();
