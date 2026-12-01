@@ -5,7 +5,7 @@ Notes on what the code does, so the next change doesn't have to rediscover it. (
 ## Host (`src/sync.rs`, the computer)
 - Identity: random 64-bit `id`, a self-signed certificate made once (`sync-cert.pem` / `sync-key.pem` in the data dir) and its SHA-256
   fingerprint. The user-given `name` defaults to the computer's name. All in `sync-config.json` (+ the two pem files).
-- The network listener is **HTTPS** (tiny_http `ssl-rustls`, rcgen). The app's own window still uses plain loopback.
+- The network listener is **HTTPS**: `src/tls.rs` accepts connections and does TLS with rustls 0.23 (ring 0.17, builds on Windows arm64), then forwards the decrypted bytes to a plain `tiny_http` server on a loopback-only port. Real client IPs are recovered with `tls::peer_ip`. Certificates come from rcgen. The app's own window still uses plain loopback.
 - **Pairing**: "Add a phone" (`POST /sync/config {pair:true}`) makes a one-time 16-character key valid 10 minutes for ONE device. The QR code
   (`/sync/qr`, SVG, loopback only) holds `boardroamer://pair?v=1&id&n&k&fp&a=ip:port,...`. The phone never sends the key: `POST /sync/pair`
   carries `HMAC(key, "pair-c|nonce|fp seen")`; the answer holds a 256-bit device token and `HMAC(key, "pair-h|nonce|fp|token")`, which proves
