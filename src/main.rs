@@ -683,10 +683,23 @@ fn main() {
                         fa_win = None;
                         fa_win = open_fa_window(target, &window, fa_events.clone(), false, false, Some((user.to_string(), flag == "1")), fa_icon.clone());
                         let ev = fa_events.clone();
+                        let who = user.to_string();
                         std::thread::spawn(move || {
-                            std::thread::sleep(std::time::Duration::from_secs(60));
+                            // a Watch that has not finished after 12 s is stuck behind something the person must see (or the hidden
+                            // page is not loading at all): ask them with the prompt instead of sitting on "Watching…"
+                            std::thread::sleep(std::time::Duration::from_secs(12));
+                            let _ = ev.send_event(format!("fa:slow:{who}"));
+                            std::thread::sleep(std::time::Duration::from_secs(48));
                             let _ = ev.send_event("fa:actend".into());
                         });
+                    }
+                    c if c.starts_with("fa:slow:") => {
+                        if let Some(w) = &mut fa_win {
+                            if w.inline && !w.shown && !w.needs && w.act.as_ref().map_or(false, |(u, _)| u == &c[8..]) {
+                                fa::log("watch still waiting after 12 s (no answer from the hidden page): prompt shown in the app");
+                                w.needs = true;
+                            }
+                        }
                     }
                     "fa:actend" => {
                         if fa_win.as_ref().map_or(false, |w| w.act.is_some()) {
