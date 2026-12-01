@@ -30,7 +30,7 @@ function build() {
   panel = h('div', { class: 'fam', hidden: true, role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Fur Affinity' },
     h('div', { class: 'fam-card' },
       h('div', { class: 'fam-bar' }, h('i', { class: 'fam-mark' }), h('b', {}, 'BOARD ROAMER'), title, h('small', {}, 'fur affinity · your sign-in stays on their site'), close),
-      hole));
+      h('div', { class: 'fam-body' }, hole)));
   prompt = h('button', { class: 'fa-banner fam-need', hidden: true, onclick: () => fetch('/fa/show', { method: 'POST' }).catch(() => {}) },
     h('i', { html: icon('info', 15) }), h('span', {}, 'Fur Affinity needs you for a moment. ', h('b', {}, 'Tap to open')));
   document.body.append(panel, prompt);

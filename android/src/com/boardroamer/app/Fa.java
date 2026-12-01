@@ -41,7 +41,7 @@ final class Fa {
     private Fa() {}
 
     private static final String WWW = "https://www.furaffinity.net/";
-    private static final String PROBE = "JSON.stringify({w:(()=>{const a=[...document.querySelectorAll('#site-content a[href]')].map(a=>a.href);const u=a.find(h=>/\\/unwatch\\//.test(h));const wt=a.find(h=>/\\/watch\\//.test(h)&&!/unwatch/.test(h));return u?{s:1,l:u}:wt?{s:0,l:wt}:{s:-1,l:''}})(),ua:navigator.userAgent,title:document.title,path:location.pathname,host:location.hostname,next:(()=>{if(!/^\\/controls\\/buddylist/.test(location.pathname))return '';const ok=a=>{const u=new URL(a.href,location.href);return u.hostname==='www.furaffinity.net'&&/^\\/(controls\\/buddylist|watchlist)/.test(u.pathname)&&!/remove|add/.test(u.search)&&u.href!==location.href};const as=[...document.querySelectorAll('#site-content a[href]')].filter(a=>{try{return ok(a)}catch(e){return false}});const a=as.find(a=>a.rel==='next'||/^\\s*(next|older|>|>>|›|»)|next/i.test(a.textContent)&&!/prev|back/i.test(a.textContent))||as.find(a=>/[?&]page=/.test(a.href)&&!/prev/i.test(a.textContent)&&Number((/[?&]page=(\\d+)/.exec(a.href)||[])[1])>Number((/[?&]page=(\\d+)/.exec(location.search)||[,1])[1]));return a?a.href:''})(),names:/^\\/controls\\/buddylist/.test(location.pathname)?[...new Set([...document.querySelectorAll('#site-content a[href*=\"/user/\"]')].map(a=>{const m=/\\/user\\/([^/?#]+)/.exec(a.getAttribute('href')||'');if(!m)return '';let n=m[1];try{n=decodeURIComponent(n)}catch(e){}const f=s=>String(s||'').toLowerCase().replace(/[\\s_~@.\\-]+/g,'');return f(a.textContent)===f(n)?n:''}).filter(Boolean))]:[]})";
+    private static final String PROBE = "JSON.stringify({w:(()=>{const a=[...document.querySelectorAll('#site-content a[href]')].map(a=>a.href);const u=a.find(h=>/\\/unwatch\\//.test(h));const wt=a.find(h=>/\\/watch\\//.test(h)&&!/unwatch/.test(h));return u?{s:1,l:u}:wt?{s:0,l:wt}:{s:-1,l:''}})(),ua:navigator.userAgent,title:document.title,path:location.pathname,host:location.hostname,f:[...document.forms].map((f,i)=>{let a='';try{a=new URL(f.action,location.href).pathname}catch(e){}return {i,a,b:[...f.querySelectorAll('button,input[type=submit]')].map(x=>(x.textContent||x.value||'').trim().slice(0,30)).filter(Boolean)}}).filter(x=>x.b.length&&!/search|logout/i.test(x.a)),next:(()=>{if(!/^\\/controls\\/buddylist/.test(location.pathname))return '';const ok=a=>{const u=new URL(a.href,location.href);return u.hostname==='www.furaffinity.net'&&/^\\/(controls\\/buddylist|watchlist)/.test(u.pathname)&&!/remove|add/.test(u.search)&&u.href!==location.href};const as=[...document.querySelectorAll('#site-content a[href]')].filter(a=>{try{return ok(a)}catch(e){return false}});const a=as.find(a=>a.rel==='next'||/^\\s*(next|older|>|>>|›|»)|next/i.test(a.textContent)&&!/prev|back/i.test(a.textContent))||as.find(a=>/[?&]page=/.test(a.href)&&!/prev/i.test(a.textContent)&&Number((/[?&]page=(\\d+)/.exec(a.href)||[])[1])>Number((/[?&]page=(\\d+)/.exec(location.search)||[,1])[1]));return a?a.href:''})(),names:/^\\/controls\\/buddylist/.test(location.pathname)?[...new Set([...document.querySelectorAll('#site-content a[href*=\"/user/\"]')].map(a=>{const m=/\\/user\\/([^/?#]+)/.exec(a.getAttribute('href')||'');if(!m)return '';let n=m[1];try{n=decodeURIComponent(n)}catch(e){}const f=s=>String(s||'').toLowerCase().replace(/[\\s_~@.\\-]+/g,'');return f(a.textContent)===f(n)?n:''}).filter(Boolean))]:[]})";
     static final int LOGIN = 0, VERIFY = 1, WATCH = 2, ACT = 3;
 
     private static Activity act;
@@ -289,7 +289,7 @@ final class Fa {
         boolean needAsked;
         final List<String> acc = new ArrayList<>();
         final Set<String> seen = new HashSet<>();
-        boolean stepped, finished;
+        boolean stepped, finished, confirmed;
         int variant, page = 1;
 
         String guess(int vr, int pg) { return vr == 1 ? WWW + "controls/buddylist/?page=" + pg : WWW + "controls/buddylist/" + pg + "/"; }
@@ -311,7 +311,7 @@ final class Fa {
             web.loadUrl(start);
             if (mode == ACT) {
                 // not finished after 12 s: stuck behind something the person must see, or the hidden page is not loading: ask with the prompt
-                UI.postDelayed(() -> { if (win == this && !finished && overlay == null) { FaNet.log("watch still waiting after 12 s: prompt shown in the app"); askNeed(); } }, 12_000);
+                UI.postDelayed(() -> { if (win == this && !finished && overlay == null) { FaNet.log("watch still waiting after 12 s: panel opened"); show(); } }, 12_000);
                 UI.postDelayed(() -> { if (win == this && !finished) fail("Fur Affinity did not answer in time"); }, 60_000);
             }
         }
@@ -323,7 +323,11 @@ final class Fa {
             hideNeed();
             LinearLayout col = new LinearLayout(act);
             col.setOrientation(LinearLayout.VERTICAL);
-            col.setBackgroundColor(0xFF0A1113);
+            android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+            bg.setColor(0xFF0A1113);
+            bg.setCornerRadius(16 * act.getResources().getDisplayMetrics().density);
+            col.setBackground(bg);
+            col.setClipToOutline(true); // rounded corners
             // Board Roamer's own bar: mono labels on the app's dark ground, a lime mark, a hairline under it
             float dp = act.getResources().getDisplayMetrics().density;
             LinearLayout bar = new LinearLayout(act);
@@ -368,7 +372,7 @@ final class Fa {
             layer.setClickable(true); // taps on the dim do nothing; the app underneath is not reachable
             int m = (int) (10 * dp);
             FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
-            lp.setMargins(m, m * 3, m, m);
+            lp.setMargins(m, m * 6, m, m * 2); // clear of the status bar and the app's own bar
             layer.addView(col, lp);
             overlay = layer;
             root.addView(layer, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -457,7 +461,40 @@ final class Fa {
             String path = v.optString("path", "");
             FaNet.log("window page " + path + ": " + (checking ? "Cloudflare check showing" : "normal page") + "; cookies a:" + (a != null) + " b:" + (b != null) + " cf_clearance:" + (cf != null));
             if (mode == ACT) {
-                if (checking || path.startsWith("/login")) { askNeed(); return; } // the person has to deal with this one: a prompt, opened only when tapped
+                if (checking || path.startsWith("/login")) { // the person has to deal with this one, and they asked for this Watch: the panel opens at once
+                    if (overlay == null) FaNet.log("the site needs the person: panel opened");
+                    show();
+                    return;
+                }
+                if (path.startsWith("/watch/") || path.startsWith("/unwatch/")) {
+                    // the site's own confirmation page after its Watch link: press its own button, a second after it loaded
+                    JSONArray forms = v.optJSONArray("f");
+                    int pick = -1, count = forms == null ? 0 : forms.length();
+                    StringBuilder sum = new StringBuilder();
+                    for (int k = 0; k < count; k++) {
+                        JSONObject f = forms.optJSONObject(k);
+                        if (f == null) continue;
+                        String fa = f.optString("a", "");
+                        JSONArray bs = f.optJSONArray("b");
+                        sum.append(k > 0 ? "; " : "").append(fa).append(" [").append(bs == null ? "" : bs.join(" | ").replace("\"", "")).append("]");
+                        if (pick < 0 && (fa.startsWith("/watch/") || fa.startsWith("/unwatch/"))) pick = f.optInt("i", -1);
+                    }
+                    if (pick < 0 && count == 1 && forms.optJSONObject(0) != null) pick = forms.optJSONObject(0).optInt("i", -1);
+                    FaNet.log("confirmation page " + path + ": " + count + " form(s): " + sum);
+                    if (pick >= 0 && !confirmed) {
+                        confirmed = true;
+                        final int idx = pick;
+                        UI.postDelayed(() -> {
+                            if (win != this || finished) return;
+                            FaNet.log("pressing the confirmation page's button");
+                            web.evaluateJavascript("(()=>{const f=document.forms[" + idx + "];if(!f)return;const b=f.querySelector('button[type=submit],input[type=submit],button:not([type])');if(b)b.click();else f.requestSubmit()})()", null);
+                        }, 1100);
+                    } else {
+                        FaNet.log("no button on the confirmation page that Board Roamer recognises, or it was pressed already: the panel opens for the person");
+                        show();
+                    }
+                    return;
+                }
                 if (path.replaceAll("/+$", "").equalsIgnoreCase("/user/" + user)) {
                     if (overlay != null) dropOverlay(); // the person got through the check: the panel closes and the Watch carries on unseen
                     hideNeed();

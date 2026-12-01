@@ -211,6 +211,8 @@ struct FaWin {
     /// a Watch / Unwatch the person tapped: (artist, wanted state), and whether the site's own link was already followed
     act: Option<(String, bool)>,
     stepped: bool,
+    /// the confirmation page's button was pressed
+    confirmed: bool,
     /// when the page shows no next link: which guessed address form is being tried (0 none, 1 `?page=N`, 2 `/N/`) and its page
     variant: u8,
     page: u32,
@@ -305,14 +307,14 @@ fn open_fa_window(target: &EventLoopWindowTarget<String>, parent: &tao::window::
         }
     };
     let shown = inline && act.is_none();
-    Some(FaWin { webview, window, inline, shown, rect: None, needs: false, label, _ctx: ctx, login, watch, went: false, acc: Vec::new(), seen: Default::default(), act, stepped: false, variant: 0, page: 1 })
+    Some(FaWin { webview, window, inline, shown, rect: None, needs: false, label, _ctx: ctx, login, watch, went: false, acc: Vec::new(), seen: Default::default(), act, stepped: false, confirmed: false, variant: 0, page: 1 })
 }
 
 /// A page finished loading in the sign-in window: ask it who it is and what it is showing; the answer comes back as "fa:info:...".
 fn fa_probe(w: &FaWin, events: EventLoopProxy<String>) {
     // on the watch list page it also reads the users listed there: links to user pages whose text is that user's own name
     // (the list itself; navigation, news and the footer never match). Same rule as parseWatchNames in ui/js/fa-parse.js.
-    let js = r#"JSON.stringify({w:(()=>{const a=[...document.querySelectorAll('#site-content a[href]')].map(a=>a.href);const u=a.find(h=>/\/unwatch\//.test(h));const wt=a.find(h=>/\/watch\//.test(h)&&!/unwatch/.test(h));return u?{s:1,l:u}:wt?{s:0,l:wt}:{s:-1,l:''}})(),ua:navigator.userAgent,title:document.title,path:location.pathname,host:location.hostname,next:(()=>{if(!/^\/controls\/buddylist/.test(location.pathname))return '';const ok=a=>{const u=new URL(a.href,location.href);return u.hostname==='www.furaffinity.net'&&/^\/(controls\/buddylist|watchlist)/.test(u.pathname)&&!/remove|add/.test(u.search)&&u.href!==location.href};const as=[...document.querySelectorAll('#site-content a[href]')].filter(a=>{try{return ok(a)}catch(e){return false}});const a=as.find(a=>a.rel==='next'||/^\s*(next|older|>|>>|›|»)|next/i.test(a.textContent)&&!/prev|back/i.test(a.textContent))||as.find(a=>/[?&]page=/.test(a.href)&&!/prev/i.test(a.textContent)&&Number((/[?&]page=(\d+)/.exec(a.href)||[])[1])>Number((/[?&]page=(\d+)/.exec(location.search)||[,1])[1]));return a?a.href:''})(),names:/^\/controls\/buddylist/.test(location.pathname)?[...new Set([...document.querySelectorAll('#site-content a[href*="/user/"]')].map(a=>{const m=/\/user\/([^/?#]+)/.exec(a.getAttribute('href')||'');if(!m)return '';let n=m[1];try{n=decodeURIComponent(n)}catch(e){}const f=s=>String(s||'').toLowerCase().replace(/[\s_~@.\-]+/g,'');return f(a.textContent)===f(n)?n:''}).filter(Boolean))]:[]})"#;
+    let js = r#"JSON.stringify({w:(()=>{const a=[...document.querySelectorAll('#site-content a[href]')].map(a=>a.href);const u=a.find(h=>/\/unwatch\//.test(h));const wt=a.find(h=>/\/watch\//.test(h)&&!/unwatch/.test(h));return u?{s:1,l:u}:wt?{s:0,l:wt}:{s:-1,l:''}})(),ua:navigator.userAgent,title:document.title,path:location.pathname,host:location.hostname,f:[...document.forms].map((f,i)=>{let a='';try{a=new URL(f.action,location.href).pathname}catch(e){}return {i,a,b:[...f.querySelectorAll('button,input[type=submit]')].map(x=>(x.textContent||x.value||'').trim().slice(0,30)).filter(Boolean)}}).filter(x=>x.b.length&&!/search|logout/i.test(x.a)),next:(()=>{if(!/^\/controls\/buddylist/.test(location.pathname))return '';const ok=a=>{const u=new URL(a.href,location.href);return u.hostname==='www.furaffinity.net'&&/^\/(controls\/buddylist|watchlist)/.test(u.pathname)&&!/remove|add/.test(u.search)&&u.href!==location.href};const as=[...document.querySelectorAll('#site-content a[href]')].filter(a=>{try{return ok(a)}catch(e){return false}});const a=as.find(a=>a.rel==='next'||/^\s*(next|older|>|>>|›|»)|next/i.test(a.textContent)&&!/prev|back/i.test(a.textContent))||as.find(a=>/[?&]page=/.test(a.href)&&!/prev/i.test(a.textContent)&&Number((/[?&]page=(\d+)/.exec(a.href)||[])[1])>Number((/[?&]page=(\d+)/.exec(location.search)||[,1])[1]));return a?a.href:''})(),names:/^\/controls\/buddylist/.test(location.pathname)?[...new Set([...document.querySelectorAll('#site-content a[href*="/user/"]')].map(a=>{const m=/\/user\/([^/?#]+)/.exec(a.getAttribute('href')||'');if(!m)return '';let n=m[1];try{n=decodeURIComponent(n)}catch(e){}const f=s=>String(s||'').toLowerCase().replace(/[\s_~@.\-]+/g,'');return f(a.textContent)===f(n)?n:''}).filter(Boolean))]:[]})"#;
     let _ = w.webview.evaluate_script_with_callback(js, move |raw| {
         // the callback gets the JSON text of a string; unwrap that once
         let inner: String = serde_json::from_str(&raw).unwrap_or_default();
@@ -337,13 +339,13 @@ fn fa_handle_info(fa_win: &mut Option<FaWin>, info: &str, events: EventLoopProxy
     if let Some((user, want)) = w.act.clone() {
         let user_page = path.trim_end_matches('/').eq_ignore_ascii_case(&format!("/user/{user}"));
         if checking || path.starts_with("/login") {
-            // the person has to deal with this one: a prompt in the app asks, and the page opens only when they tap it
+            // the person has to deal with this one, and they asked for this Watch: the panel opens at once
             if w.inline {
-                if !w.needs {
-                    fa::log("the site needs the person: prompt shown in the app");
+                if !w.shown {
+                    fa::log("the site needs the person: panel opened");
                 }
                 if let Some(wm) = fa_win.as_mut() {
-                    wm.needs = true;
+                    fa_reveal(wm);
                 }
                 return;
             }
@@ -351,6 +353,29 @@ fn fa_handle_info(fa_win: &mut Option<FaWin>, info: &str, events: EventLoopProxy
                 let _ = win.set_outer_position(tao::dpi::LogicalPosition::new(120.0, 80.0)); // it may be parked off screen
                 win.set_visible(true);
                 win.set_focus();
+            }
+        } else if path.starts_with("/watch/") || path.starts_with("/unwatch/") {
+            // the site's own confirmation page after its Watch link: press its own button, a second after it loaded
+            let forms = v["f"].as_array().cloned().unwrap_or_default();
+            let summary: Vec<String> = forms.iter().map(|f| format!("{} [{}]", f["a"].as_str().unwrap_or(""), f["b"].as_array().map(|b| b.iter().filter_map(|x| x.as_str()).collect::<Vec<_>>().join(" | ")).unwrap_or_default())).collect();
+            fa::log(format!("confirmation page {path}: {} form(s): {}", forms.len(), summary.join("; ")));
+            let pick = forms.iter().find(|f| { let a = f["a"].as_str().unwrap_or(""); a.starts_with("/watch/") || a.starts_with("/unwatch/") }).or_else(|| if forms.len() == 1 { forms.first() } else { None });
+            match pick.and_then(|f| f["i"].as_u64()) {
+                Some(i) if !w.confirmed => {
+                    if let Some(wm) = fa_win.as_mut() {
+                        wm.confirmed = true;
+                    }
+                    std::thread::spawn(move || {
+                        std::thread::sleep(std::time::Duration::from_millis(1100));
+                        let _ = events.send_event(format!("fa:click:{i}"));
+                    });
+                }
+                _ => {
+                    fa::log("no button on the confirmation page that Board Roamer recognises, or it was pressed already: the panel opens for the person");
+                    if let Some(wm) = fa_win.as_mut() {
+                        fa_reveal(wm);
+                    }
+                }
             }
         } else if user_page {
             if w.inline && (w.needs || w.shown) {
@@ -693,11 +718,19 @@ fn main() {
                             let _ = ev.send_event("fa:actend".into());
                         });
                     }
+                    c if c.starts_with("fa:click:") => {
+                        if let (Some(w), Ok(i)) = (&fa_win, c[9..].parse::<u32>()) {
+                            if w.act.is_some() {
+                                fa::log("pressing the confirmation page's button");
+                                let _ = w.webview.evaluate_script(&format!("(()=>{{const f=document.forms[{i}];if(!f)return;const b=f.querySelector('button[type=submit],input[type=submit],button:not([type])');if(b)b.click();else f.requestSubmit()}})()"));
+                            }
+                        }
+                    }
                     c if c.starts_with("fa:slow:") => {
                         if let Some(w) = &mut fa_win {
-                            if w.inline && !w.shown && !w.needs && w.act.as_ref().map_or(false, |(u, _)| u == &c[8..]) {
-                                fa::log("watch still waiting after 12 s (no answer from the hidden page): prompt shown in the app");
-                                w.needs = true;
+                            if w.inline && !w.shown && w.act.as_ref().map_or(false, |(u, _)| u == &c[8..]) {
+                                fa::log("watch still waiting after 12 s (no answer from the hidden page): panel opened");
+                                fa_reveal(w);
                             }
                         }
                     }
