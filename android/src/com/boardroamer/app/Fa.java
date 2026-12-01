@@ -476,7 +476,9 @@ final class Fa {
                         if (f == null) continue;
                         String fa = f.optString("a", "");
                         JSONArray bs = f.optJSONArray("b");
-                        sum.append(k > 0 ? "; " : "").append(fa).append(" [").append(bs == null ? "" : bs.join(" | ").replace("\"", "")).append("]");
+                        sum.append(k > 0 ? "; " : "").append(fa).append(" [");
+                        if (bs != null) for (int j = 0; j < bs.length(); j++) sum.append(j > 0 ? " | " : "").append(bs.optString(j));
+                        sum.append("]");
                         if (pick < 0 && (fa.startsWith("/watch/") || fa.startsWith("/unwatch/"))) pick = f.optInt("i", -1);
                     }
                     if (pick < 0 && count == 1 && forms.optJSONObject(0) != null) pick = forms.optJSONObject(0).optInt("i", -1);
