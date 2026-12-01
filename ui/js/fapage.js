@@ -437,12 +437,13 @@ function renderUser(root, ctx, name, p) {
   const avatar = h('div', { class: 'fa-av' }, h('span', {}, name.slice(0, 1).toUpperCase()));
   const stats = h('div', { class: 'fa-nums', hidden: true });
   const actions = h('div', { class: 'fa-act' });
+  let known = false; // set once their page has answered, so Watch is not offered before we know whether you already watch them
   let watching = false; // what their page says about your watch on Fur Affinity (known once it has loaded, when signed in)
   const paintFollow = () => {
     const on = !!subs.find('fa', name);
     actions.replaceChildren(...[
       h('button', { class: 'btn' + (on ? ' primary' : ''), title: 'Board Roamer’s own follow: new posts show up in Follows. Watching them on Fur Affinity follows them here too, but following here does not watch them there', onclick: () => (follow(name, 'fa'), setTimeout(paintFollow, 50)), html: icon(on ? 'bellOn' : 'bell', 15) + `<span>${on ? 'Following' : 'Follow'}</span>` }),
-      home ? h('button', { class: 'btn fa-watch' + (watching ? ' primary' : ''), title: watching ? 'You watch them on Fur Affinity. Tap to stop watching' : 'Watch them on Fur Affinity (needs your sign-in)', onclick: async (e) => {
+      home ? h('button', { class: 'btn fa-watch' + (watching ? ' primary' : ''), disabled: !known, title: !known ? 'Checking whether you already watch them' : watching ? 'You watch them on Fur Affinity. Tap to stop watching' : 'Watch them on Fur Affinity (needs your sign-in)', onclick: async (e) => {
         if (!faState.loggedIn) return toast('Sign in to Fur Affinity first (Settings > Fur Affinity)', { ms: 2600 }), faLogin();
         const b = e.currentTarget;
         if (b.classList.contains('busy')) return;
@@ -458,7 +459,7 @@ function renderUser(root, ctx, name, p) {
         }
         else toast((r.error || 'That did not work') + '. Nothing was changed on Fur Affinity.', { kind: 'err', ms: 6000 });
         paintFollow();
-      }, html: icon(watching ? 'check' : 'eye', 15) + `<span>${watching ? 'Watched' : 'Watch'}</span>` }) : null,
+      }, html: icon(watching ? 'check' : 'eye', 15) + `<span>${!known ? 'Checking…' : watching ? 'Watching' : 'Watch'}</span>` }) : null,
       home ? h('button', { class: 'btn', onclick: () => openExternal(faUrl.journals(name)), html: icon('book', 15) + '<span>Journals</span>', title: 'Journals open on Fur Affinity' }) : null,
       linked(name),
     ].filter(Boolean));
@@ -497,8 +498,9 @@ function renderUser(root, ctx, name, p) {
     title.textContent = u.display || pretty(name);
     const parts = [`@${u.lower || name}`, u.title, u.registered ? 'joined ' + new Date(u.registered).toLocaleDateString(undefined, { year: 'numeric', month: 'short' }) : '', u.aliases?.length ? 'was ' + u.aliases.slice(0, 3).join(', ') : ''].filter(Boolean);
     sub.replaceChildren(...[parts.join(' · '), u.watching && !home ? h('em', { class: 'fa-watching' }, 'Watched') : null].filter(Boolean));
-    if (u.watching != null && watching !== u.watching) {
-      watching = u.watching;
+    if (!known || (u.watching != null && watching !== u.watching)) {
+      known = true;
+      if (u.watching != null) watching = u.watching;
       paintFollow();
     }
     if (u.avatar && !pictured) {
@@ -526,6 +528,7 @@ function renderUser(root, ctx, name, p) {
         };
         repaint();
       }).catch((e) => {
+        if (!known) (known = true), paintFollow(); // the page did not load: the button works as before
         if (noSuchUser(e)) return host.replaceChildren(missingUser(e, name, ctx));
         host.replaceChildren(h('div', { class: 'empty-state err' }, h('h2', {}, e.needsLogin ? 'Sign in to Fur Affinity' : 'That did not load'), h('p', {}, e.message),
           h('div', { class: 'row-btns' }, e.needsLogin ? h('button', { class: 'btn primary', onclick: () => faLogin() }, 'Sign in') : null, h('button', { class: 'btn', onclick: load }, 'Try again'))));
