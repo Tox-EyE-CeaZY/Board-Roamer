@@ -309,7 +309,11 @@ final class Fa {
             if (mode != ACT) show();
             String start = mode == ACT ? WWW + "user/" + user + "/" : mode == WATCH ? WWW + "controls/buddylist/" : mode == LOGIN ? WWW + "login/" : startUrl != null ? startUrl : WWW;
             web.loadUrl(start);
-            if (mode == ACT) UI.postDelayed(() -> { if (win == this && !finished) fail("Fur Affinity did not answer in time"); }, 60_000);
+            if (mode == ACT) {
+                // not finished after 12 s: stuck behind something the person must see, or the hidden page is not loading: ask with the prompt
+                UI.postDelayed(() -> { if (win == this && !finished && overlay == null) { FaNet.log("watch still waiting after 12 s: prompt shown in the app"); askNeed(); } }, 12_000);
+                UI.postDelayed(() -> { if (win == this && !finished) fail("Fur Affinity did not answer in time"); }, 60_000);
+            }
         }
 
         void show() {
