@@ -1,7 +1,6 @@
 package com.boardroamer.app;
 
 import android.app.Activity;
-import android.app.Dialog;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Color;
@@ -16,6 +15,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Button;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -95,6 +95,7 @@ final class Fa {
                 if (post) open(VERIFY, null, false, start);
                 return json(200, "{\"ok\":true}");
             }
+            case "/fa/show": if (post) showWin(); return json(200, "{\"ok\":true}");
             case "/fa/paste": {
                 String a = args.optString("a", "").trim(), b = args.optString("b", "").trim();
                 if (!(FaNet.sane(a) && FaNet.sane(b))) return json(400, "{\"error\":\"Those do not look like the two cookie values (a and b).\"}");
@@ -251,6 +252,26 @@ final class Fa {
         });
     }
 
+    /** Back closes the Fur Affinity panel first, when it is laid over the app. */
+    static boolean back() {
+        Win w = win;
+        if (w == null || w.overlay == null) return false;
+        closeWin();
+        return true;
+    }
+
+    static void showWin() {
+        UI.post(() -> { Win w = win; if (w != null) w.show(); });
+    }
+
+    private static void needPrompt(boolean on, String label) {
+        try {
+            if (act instanceof MainActivity && ((MainActivity) act).web != null) {
+                ((MainActivity) act).web.evaluateJavascript("window.__faModal&&window.__faModal(" + (on ? "'need'" : "'none'") + "," + JSONObject.quote(label) + ")", null);
+            }
+        } catch (RuntimeException ignored) { }
+    }
+
     private static void closeWin() {
         Win w = win;
         win = null;
@@ -263,7 +284,9 @@ final class Fa {
         final String user;
         final boolean want;
         final WebView web;
-        Dialog dialog;
+        /** the panel laid over the app (not a window of its own) */
+        android.view.View overlay;
+        boolean needAsked;
         final List<String> acc = new ArrayList<>();
         final Set<String> seen = new HashSet<>();
         boolean stepped, finished;
@@ -290,8 +313,10 @@ final class Fa {
         }
 
         void show() {
-            if (dialog != null) { if (!dialog.isShowing()) dialog.show(); return; }
-            dialog = new Dialog(act, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
+            if (overlay != null) return;
+            ViewGroup root = act.findViewById(android.R.id.content);
+            if (root == null) return;
+            hideNeed();
             LinearLayout col = new LinearLayout(act);
             col.setOrientation(LinearLayout.VERTICAL);
             col.setBackgroundColor(0xFF0A1113);
@@ -333,16 +358,45 @@ final class Fa {
             col.addView(line, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, (int) dp)));
             if (web.getParent() instanceof ViewGroup) ((ViewGroup) web.getParent()).removeView(web);
             col.addView(web, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-            dialog.setContentView(col);
-            dialog.setOnCancelListener(d -> closeWin());
-            dialog.show();
+            // inside Board Roamer: a dimmed layer over the app with the panel in the middle, the system bars left alone
+            FrameLayout layer = new FrameLayout(act);
+            layer.setBackgroundColor(0xA0050A0B);
+            layer.setClickable(true); // taps on the dim do nothing; the app underneath is not reachable
+            int m = (int) (10 * dp);
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+            lp.setMargins(m, m * 3, m, m);
+            layer.addView(col, lp);
+            overlay = layer;
+            root.addView(layer, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            web.requestFocus();
+        }
+
+        void dropOverlay() {
+            try { if (overlay != null && overlay.getParent() instanceof ViewGroup) ((ViewGroup) overlay.getParent()).removeView(overlay); } catch (RuntimeException ignored) { }
+            overlay = null;
+        }
+
+        /** A Watch / Unwatch that met a check or sign-in asks with a tappable prompt in the app; the panel opens only when it is tapped. */
+        void askNeed() {
+            if (overlay != null || needAsked) return;
+            needAsked = true;
+            FaNet.log("the site needs the person: prompt shown in the app");
+            needPrompt(true, "WATCH");
+        }
+
+        void hideNeed() {
+            if (!needAsked) return;
+            needAsked = false;
+            needPrompt(false, "");
         }
 
         void close() {
             if (!finished) FaNet.log("window closed before it finished");
             if (!finished && mode == ACT && actResult == null) fail("Closed before it finished");
             finished = true;
-            try { if (dialog != null) dialog.dismiss(); } catch (RuntimeException ignored) { }
+            try { if (overlay != null && overlay.getParent() instanceof ViewGroup) ((ViewGroup) overlay.getParent()).removeView(overlay); } catch (RuntimeException ignored) { }
+            overlay = null;
+            hideNeed();
             try { web.stopLoading(); web.destroy(); } catch (RuntimeException ignored) { }
             CookieManager.getInstance().flush();
             if (win == this) win = null;
@@ -399,8 +453,10 @@ final class Fa {
             String path = v.optString("path", "");
             FaNet.log("window page " + path + ": " + (checking ? "Cloudflare check showing" : "normal page") + "; cookies a:" + (a != null) + " b:" + (b != null) + " cf_clearance:" + (cf != null));
             if (mode == ACT) {
-                if (checking || path.startsWith("/login")) { show(); return; } // the person has to deal with this one
+                if (checking || path.startsWith("/login")) { askNeed(); return; } // the person has to deal with this one: a prompt, opened only when tapped
                 if (path.replaceAll("/+$", "").equalsIgnoreCase("/user/" + user)) {
+                    if (overlay != null) dropOverlay(); // the person got through the check: the panel closes and the Watch carries on unseen
+                    hideNeed();
                     JSONObject w = v.optJSONObject("w");
                     int state = w == null ? -1 : w.optInt("s", -1);
                     String link = w == null ? "" : w.optString("l", "");

@@ -253,6 +253,11 @@ pub fn request(mut rq: Request, path: &str) {
             crate::appcfg::send_event("fa:verify".into());
             json(rq, 200, serde_json::json!({ "ok": true }))
         }
+        // the person tapped the in-app prompt: the page that was waiting out of sight may open now
+        ("/fa/show", Method::Post) => {
+            crate::appcfg::send_event("fa:show".into());
+            json(rq, 200, serde_json::json!({ "ok": true }))
+        }
         ("/fa/paste", Method::Post) => {
             let mut body = String::new();
             let _ = rq.as_reader().take(4096).read_to_string(&mut body);

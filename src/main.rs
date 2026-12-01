@@ -187,7 +187,19 @@ fn enc(s: &str) -> String {
 /// check stay between the user and FA: the app only reads the cookies the site sets (see src/fa.rs) and closes the window.
 struct FaWin {
     webview: WebView,
-    window: tao::window::Window,
+    /// a window of its own (macOS, Linux); None where the page is shown inside Board Roamer's own window (`inline`)
+    window: Option<tao::window::Window>,
+    /// Windows: the page is a child view laid over the area of Board Roamer's own "Fur Affinity" panel (ui/js/famodal.js)
+    inline: bool,
+    /// inline: the panel is open. A Watch / Unwatch starts closed and the page is parked out of sight; it opens only if the
+    /// site needs the person and they tap the prompt.
+    shown: bool,
+    /// inline: the page's area as the panel reports it (x, y, width, height in the app's pixels)
+    rect: Option<(f64, f64, f64, f64)>,
+    /// the name on the panel's title
+    label: &'static str,
+    /// inline Watch / Unwatch: the site is showing a check or sign-in, so the app asks the person with a prompt
+    needs: bool,
     _ctx: WebContext,
     login: bool,
     /// reading the person's own watch list: opens it once signed in, takes the names off the page, closes
@@ -204,33 +216,62 @@ struct FaWin {
     page: u32,
 }
 
-fn open_fa_window(target: &EventLoopWindowTarget<String>, events: EventLoopProxy<String>, login: bool, watch: bool, act: Option<(String, bool)>, icon: Option<Icon>) -> Option<FaWin> {
-    let mut wb = WindowBuilder::new()
-        .with_title(if watch { "Fur Affinity: your watch list" } else if login { "Sign in to Fur Affinity" } else { "Fur Affinity: quick check" })
-        .with_window_icon(icon)
-        .with_decorations(cfg!(target_os = "macos")) // elsewhere the page draws Board Roamer's own frame (src/fa_chrome.js)
-        .with_inner_size(LogicalSize::new(1000.0, 780.0));
-    // A Watch / Unwatch runs unseen. A window that is hidden outright may never load its page (the browser engine pauses it),
-    // so on Windows it is "shown" far off screen with no taskbar button; it moves into view only if the site needs the person.
-    #[cfg(target_os = "windows")]
-    {
-        use tao::platform::windows::WindowBuilderExtWindows;
-        if act.is_some() {
-            wb = wb.with_skip_taskbar(true).with_position(tao::dpi::PhysicalPosition::new(-32000, -32000)).with_focused(false);
-        }
+fn fa_label(login: bool, watch: bool, act: bool) -> &'static str {
+    if act { "WATCH" } else if watch { "YOUR WATCH LIST" } else if login { "SIGN IN" } else { "QUICK CHECK" }
+}
+
+/// Where an inline page goes while the panel is closed: far outside the app's window, still a real size so the site lays out and loads.
+const FA_PARKED: (f64, f64, f64, f64) = (-5000.0, -5000.0, 1000.0, 700.0);
+
+/// Put an inline page where it belongs: on the panel's area when open, parked out of sight otherwise.
+#[cfg(windows)]
+fn fa_place(w: &FaWin) {
+    if !w.inline {
+        return;
     }
-    #[cfg(not(target_os = "windows"))]
-    {
+    let (x, y, ww, hh) = if w.shown { w.rect.unwrap_or(FA_PARKED) } else { FA_PARKED };
+    let _ = w.webview.set_bounds(wry::Rect { position: wry::dpi::LogicalPosition::new(x, y).into(), size: wry::dpi::LogicalSize::new(ww.max(1.0), hh.max(1.0)).into() });
+}
+#[cfg(not(windows))]
+fn fa_place(_w: &FaWin) {}
+
+/// Open the panel (or the old window) for a page that needs the person.
+fn fa_reveal(w: &mut FaWin) {
+    if w.inline {
+        w.shown = true;
+        fa_place(w);
+    } else if let Some(win) = &w.window {
+        let _ = win.set_outer_position(tao::dpi::LogicalPosition::new(120.0, 80.0)); // it may be parked off screen
+        win.set_visible(true);
+        win.set_focus();
+    }
+}
+
+fn open_fa_window(target: &EventLoopWindowTarget<String>, parent: &tao::window::Window, events: EventLoopProxy<String>, login: bool, watch: bool, act: Option<(String, bool)>, icon: Option<Icon>) -> Option<FaWin> {
+    // On Windows the page is shown inside Board Roamer's own window, in a panel the app draws (ui/js/famodal.js); the page is
+    // a child view laid over the panel's middle. Elsewhere it is still a window of its own.
+    let inline = cfg!(windows);
+    let window = if inline {
+        None
+    } else {
+        #[allow(unused_mut)]
+        let mut wb = WindowBuilder::new()
+            .with_title(if watch { "Fur Affinity: your watch list" } else if login { "Sign in to Fur Affinity" } else { "Fur Affinity: quick check" })
+            .with_window_icon(icon)
+            .with_decorations(cfg!(target_os = "macos")) // elsewhere the page draws Board Roamer's own frame (src/fa_chrome.js)
+            .with_inner_size(LogicalSize::new(1000.0, 780.0));
+        // A Watch / Unwatch runs unseen. A window that is hidden outright may never load its page (the browser engine pauses it).
         wb = wb.with_visible(act.is_none());
-    }
-    let window = wb.build(target).ok()?;
+        Some(wb.build(target).ok()?)
+    };
+    let _ = parent;
     // its own profile, so signing out here cannot touch the app's settings
     let mut ctx = WebContext::new(Some(os::data_dir().join("fa-webview")));
-    fa::log(format!("window opened: {}", if act.is_some() { "watch/unwatch" } else if watch { "watch list" } else if login { "sign-in" } else { "quick check" }));
-    let mode = if act.is_some() { "WATCH" } else if watch { "YOUR WATCH LIST" } else if login { "SIGN IN" } else { "QUICK CHECK" };
+    fa::log(format!("window opened: {}{}", if act.is_some() { "watch/unwatch" } else if watch { "watch list" } else if login { "sign-in" } else { "quick check" }, if inline { " (inside the app)" } else { "" }));
+    let label = fa_label(login, watch, act.is_some());
     let builder = WebViewBuilder::new_with_web_context(&mut ctx)
         .with_background_color((10, 17, 19, 255))
-        .with_initialization_script(&include_str!("fa_chrome.js").replace("__MODE__", mode))
+        .with_initialization_script(&if inline { String::new() } else { include_str!("fa_chrome.js").replace("__MODE__", label) })
         .with_ipc_handler({
             let ev = events.clone();
             move |req| {
@@ -247,14 +288,24 @@ fn open_fa_window(target: &EventLoopWindowTarget<String>, events: EventLoopProxy
                 let _ = events.send_event("fa:loaded".to_string());
             }
         });
-    #[cfg(not(target_os = "linux"))]
-    let webview = builder.build(&window).ok()?;
-    #[cfg(target_os = "linux")]
-    let webview = {
-        let vbox = window.default_vbox()?;
-        builder.build_gtk(vbox).ok()?
+    let webview = match &window {
+        #[cfg(not(target_os = "linux"))]
+        Some(window) => builder.build(window).ok()?,
+        #[cfg(target_os = "linux")]
+        Some(window) => {
+            let vbox = window.default_vbox()?;
+            builder.build_gtk(vbox).ok()?
+        }
+        None => {
+            let (x, y, w, h) = FA_PARKED;
+            builder
+                .with_bounds(wry::Rect { position: wry::dpi::LogicalPosition::new(x, y).into(), size: wry::dpi::LogicalSize::new(w, h).into() })
+                .build_as_child(parent)
+                .ok()?
+        }
     };
-    Some(FaWin { webview, window, _ctx: ctx, login, watch, went: false, acc: Vec::new(), seen: Default::default(), act, stepped: false, variant: 0, page: 1 })
+    let shown = inline && act.is_none();
+    Some(FaWin { webview, window, inline, shown, rect: None, needs: false, label, _ctx: ctx, login, watch, went: false, acc: Vec::new(), seen: Default::default(), act, stepped: false, variant: 0, page: 1 })
 }
 
 /// A page finished loading in the sign-in window: ask it who it is and what it is showing; the answer comes back as "fa:info:...".
@@ -286,10 +337,30 @@ fn fa_handle_info(fa_win: &mut Option<FaWin>, info: &str, events: EventLoopProxy
     if let Some((user, want)) = w.act.clone() {
         let user_page = path.trim_end_matches('/').eq_ignore_ascii_case(&format!("/user/{user}"));
         if checking || path.starts_with("/login") {
-            let _ = w.window.set_outer_position(tao::dpi::LogicalPosition::new(120.0, 80.0)); // it may be parked off screen
-            let _ = w.window.set_visible(true); // the person has to deal with this one
-            let _ = w.window.set_focus();
+            // the person has to deal with this one: a prompt in the app asks, and the page opens only when they tap it
+            if w.inline {
+                if !w.needs {
+                    fa::log("the site needs the person: prompt shown in the app");
+                }
+                if let Some(wm) = fa_win.as_mut() {
+                    wm.needs = true;
+                }
+                return;
+            }
+            if let Some(win) = &w.window {
+                let _ = win.set_outer_position(tao::dpi::LogicalPosition::new(120.0, 80.0)); // it may be parked off screen
+                win.set_visible(true);
+                win.set_focus();
+            }
         } else if user_page {
+            if w.inline && (w.needs || w.shown) {
+                if let Some(wm) = fa_win.as_mut() {
+                    wm.needs = false;
+                    wm.shown = false; // the person got through: the panel closes and the Watch carries on unseen
+                    fa_place(wm);
+                }
+            }
+            let Some(w) = fa_win.as_ref() else { return };
             let state = v["w"]["s"].as_i64().unwrap_or(-1);
             let link = v["w"]["l"].as_str().unwrap_or("").to_string();
             if state < 0 {
@@ -352,7 +423,7 @@ fn fa_handle_info(fa_win: &mut Option<FaWin>, info: &str, events: EventLoopProxy
             }
             if let Some(url) = go {
                 w.seen.insert(url.clone());
-                let _ = w.window.set_title(&format!("Fur Affinity: your watch list ({} so far)", w.acc.len()));
+                if let Some(win) = &w.window { let _ = win.set_title(&format!("Fur Affinity: your watch list ({} so far)", w.acc.len())); }
                 std::thread::spawn(move || {
                     std::thread::sleep(std::time::Duration::from_millis(1100));
                     let _ = events.send_event(format!("fa:next:{url}"));
@@ -393,8 +464,7 @@ fn fa_forget_window(fa_win: &mut Option<FaWin>) {
         for c in w.webview.cookies().unwrap_or_default() {
             let _ = w.webview.delete_cookie(&c);
         }
-        let _ = &w.window;
-    }
+            }
     let _ = std::fs::remove_dir_all(os::data_dir().join("fa-webview"));
 }
 
@@ -558,13 +628,14 @@ fn main() {
     };
 
     let mut fa_win: Option<FaWin> = None;
+    let mut fa_ui = String::new();
     let fa_icon = Icon::from_rgba(include_bytes!("../assets/icon-64.rgba").to_vec(), 64, 64).ok();
     event_loop.run(move |event, target, flow| {
         let _keep_tray_alive = &tray;
         *flow = ControlFlow::Wait;
         match event {
             Event::WindowEvent { event: WindowEvent::CloseRequested, window_id, .. } => {
-                if fa_win.as_ref().map_or(false, |w| w.window.id() == window_id) {
+                if fa_win.as_ref().map_or(false, |w| w.window.as_ref().map_or(false, |x| x.id() == window_id)) {
                     fa_shut(&mut fa_win); // the Fur Affinity window's own close: only that window goes
                 } else {
                     close_or_hide(&window, flow)
@@ -598,19 +669,19 @@ fn main() {
                         let login = cmd == "fa:login" || cmd == "fa:watch";
                         let watch = cmd == "fa:watch";
                         if fa_win.as_ref().map_or(false, |w| w.login == login && w.watch == watch) {
-                            if let Some(w) = &fa_win {
-                                w.window.set_focus();
+                            if let Some(w) = &mut fa_win {
+                                if w.inline { fa_reveal(w); } else if let Some(x) = &w.window { x.set_focus(); }
                             }
                         } else {
                             fa_win = None; // one window at a time
-                            fa_win = open_fa_window(target, fa_events.clone(), login, watch, None, fa_icon.clone());
+                            fa_win = open_fa_window(target, &window, fa_events.clone(), login, watch, None, fa_icon.clone());
                         }
                     }
                     c if c.starts_with("fa:act:") => {
                         // "fa:act:<1|0>:<artist>": watch (1) or unwatch (0) on a person's tap
                         let (flag, user) = c[7..].split_once(':').unwrap_or(("1", ""));
                         fa_win = None;
-                        fa_win = open_fa_window(target, fa_events.clone(), false, false, Some((user.to_string(), flag == "1")), fa_icon.clone());
+                        fa_win = open_fa_window(target, &window, fa_events.clone(), false, false, Some((user.to_string(), flag == "1")), fa_icon.clone());
                         let ev = fa_events.clone();
                         std::thread::spawn(move || {
                             std::thread::sleep(std::time::Duration::from_secs(60));
@@ -630,13 +701,28 @@ fn main() {
                             fa_probe(w, fa_events.clone());
                         }
                     }
+                    "fa:show" => {
+                        // the person tapped the prompt: now the page may open
+                        if let Some(w) = &mut fa_win {
+                            fa::log("opened by the person (tapped the prompt)");
+                            fa_reveal(w);
+                        }
+                    }
+                    c if c.starts_with("fa:rect:") => {
+                        // the panel's middle, in the app's pixels: x:y:w:h
+                        let v: Vec<f64> = c[8..].split(':').filter_map(|n| n.parse().ok()).collect();
+                        if let (Some(w), [x, y, ww, hh]) = (&mut fa_win, v.as_slice()) {
+                            w.rect = Some((*x, *y, *ww, *hh));
+                            fa_place(w);
+                        }
+                    }
                     "fa:close" => fa_forget_window(&mut fa_win),
                     "fa:shut" => fa_shut(&mut fa_win),
-                    "fa:min" => { if let Some(w) = &fa_win { w.window.set_minimized(true); } }
-                    "fa:max" => { if let Some(w) = &fa_win { w.window.set_maximized(!w.window.is_maximized()); } }
-                    "fa:drag" => { if let Some(w) = &fa_win { let _ = w.window.drag_window(); } }
+                    "fa:min" => { if let Some(x) = fa_win.as_ref().and_then(|w| w.window.as_ref()) { x.set_minimized(true); } }
+                    "fa:max" => { if let Some(x) = fa_win.as_ref().and_then(|w| w.window.as_ref()) { x.set_maximized(!x.is_maximized()); } }
+                    "fa:drag" => { if let Some(x) = fa_win.as_ref().and_then(|w| w.window.as_ref()) { let _ = x.drag_window(); } }
                     c if c.starts_with("fa:resize:") => {
-                        if let Some(w) = &fa_win {
+                        if let Some(x) = fa_win.as_ref().and_then(|w| w.window.as_ref()) {
                             let dir = match &c[10..] {
                                 "N" => Some(ResizeDirection::North), "S" => Some(ResizeDirection::South),
                                 "E" => Some(ResizeDirection::East), "W" => Some(ResizeDirection::West),
@@ -644,7 +730,7 @@ fn main() {
                                 "SE" => Some(ResizeDirection::SouthEast), "SW" => Some(ResizeDirection::SouthWest),
                                 _ => None,
                             };
-                            if let Some(d) = dir { let _ = w.window.drag_resize_window(d); }
+                            if let Some(d) = dir { let _ = x.drag_resize_window(d); }
                         }
                     }
                     c if c.starts_with("fa:info:") => fa_handle_info(&mut fa_win, &c[8..], fa_events.clone()),
@@ -677,6 +763,15 @@ fn main() {
                     _ => {}
                 }
                 push_state(&window, &webview);
+                // keep the app's panel in step with the page: open while the person is meant to see it, a prompt if it is waiting for them
+                let want = match &fa_win {
+                    Some(w) if w.inline => if w.shown { format!("'open',{}", serde_json::to_string(w.label).unwrap_or_default()) } else if w.needs { format!("'need',{}", serde_json::to_string(w.label).unwrap_or_default()) } else { "'none',''".to_string() },
+                    _ => "'none',''".to_string(),
+                };
+                if want != fa_ui {
+                    let _ = webview.evaluate_script(&format!("window.__faModal&&window.__faModal({want})"));
+                    fa_ui = want;
+                }
             }
             _ => {}
         }
