@@ -37,6 +37,7 @@ There is nothing to set up. It's one small app, and the Android file works on ev
 ### Staying up to date
 
 - **Computer:** Settings → Updates checks for new versions when the app opens. When you say yes, it downloads the right build, checks it, swaps it in and restarts.
+- **What's new:** after an update a short popup lists the changes once, grouped as Major Work, Small New Things, then Bug Fixes. It reads the release notes, which come from the pull request description (use the `## Major Work`, `## Small New Things` and `## Bug Fixes` headings; the pull request template has them). Turn it off in Settings → Updates.
 - **Android:** the same screen downloads the new APK and opens Android's installer. You confirm the install.
 - Nothing is ever installed without your say-so. Turn the automatic check off any time.
 

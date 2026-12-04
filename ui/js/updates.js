@@ -5,6 +5,9 @@
 import { S, emit } from './store.js';
 import { isAndroid, native } from './platform.js';
 import { REPO, RELEASES_URL, isNewer } from './version.js';
+import { GROUPS, mergeNotes } from './notes.js';
+import { h } from './util.js';
+import { dialog } from './ui.js';
 
 const KEY = 'br1:update';
 const EVERY = 6 * 3600 * 1000;
@@ -43,7 +46,7 @@ export function releaseNotes(body, max = 1600) {
   return t.length > max ? t.slice(0, max).replace(/\s+\S*$/, '') + '…' : t;
 }
 
-const toRelease = (j) => ({ version: String(j.tag_name || '').replace(/^v/i, ''), name: j.name || j.tag_name, notes: releaseNotes(j.body), url: j.html_url || RELEASES_URL, published: j.published_at });
+const toRelease = (j) => ({ version: String(j.tag_name || '').replace(/^v/i, ''), name: j.name || j.tag_name, notes: releaseNotes(j.body), body: j.body || '', url: j.html_url || RELEASES_URL, published: j.published_at });
 
 let recent = null; // newest releases with their notes, for "What's new" and "All releases"
 /** The newest releases (with changelogs), newest first. Cached for the session unless forced. */
@@ -126,4 +129,43 @@ export function startAutoUpdateCheck(openSettings) {
   };
   setTimeout(run, 9000);
   setInterval(() => !document.hidden && run(), EVERY);
+}
+
+/* ---------------------------------------------------------------- what's new */
+const SEEN = 'br1:whatsNewSeen';
+const MAX_RELEASES = 5, MAX_ITEMS = 8;
+
+/**
+ * After an update, show what changed once: Major Work, then Small New Things, then Bug Fixes, covering every release since
+ * the version last seen (up to five). A fresh install shows nothing; it just remembers the version. If GitHub can't be
+ * reached the popup waits for the next start.
+ */
+export function startWhatsNew(openSettings) {
+  const run = async () => {
+    if (S('whatsNew') === false) return;
+    const cur = (await appInfo()).version;
+    if (!cur || cur === '0.0.0') return;
+    let seen = null;
+    try { seen = localStorage.getItem(SEEN); } catch { return; }
+    const remember = () => { try { localStorage.setItem(SEEN, cur); } catch { /* ignore */ } };
+    if (seen === cur) return;
+    if (seen == null && !S('homeAsked')) return remember(); // brand new install: nothing is "new" yet
+    let list;
+    try { list = await fetchReleases(); } catch { return; } // try again next start
+    const news = list.filter((r) => !isNewer(r.version, cur) && (seen == null ? r.version === cur : isNewer(r.version, seen))).slice(0, MAX_RELEASES);
+    remember();
+    const merged = mergeNotes(news);
+    if (!GROUPS.some((g) => merged[g.id].length)) return;
+    const many = news.length > 1;
+    const body = h('div', { class: 'wn' }, GROUPS.filter((g) => merged[g.id].length).map((g) => {
+      const items = merged[g.id];
+      return h('section', { class: 'wn-g ' + g.id },
+        h('h4', {}, g.label),
+        h('ul', {}, items.slice(0, MAX_ITEMS).map((it) => h('li', {}, many ? h('small', {}, it.version) : null, it.text)),
+          items.length > MAX_ITEMS ? h('li', { class: 'more' }, `…and ${items.length - MAX_ITEMS} more in All releases`) : null));
+    }));
+    const r = await dialog({ title: `What’s new in ${cur}`, body, wide: true, actions: [{ label: 'All releases', value: 'all' }, { label: 'Got it', value: 'ok', cls: 'primary' }] });
+    if (r === 'all') openSettings('updates');
+  };
+  setTimeout(() => run().catch(() => {}), 2500);
 }

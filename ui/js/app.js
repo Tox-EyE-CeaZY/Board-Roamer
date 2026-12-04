@@ -26,7 +26,7 @@ import { renderPoolView, renderPools, poolInfo, loadPool, poolKey, dtext as pool
 import { openSettings, closeSettings, showHelp } from './settings.js';
 import { startAutoSync } from './sync.js';
 import { setupTabs, tabsButton, tabsEnabled, bootHash, noteRoute as tabNoteRoute, setTitle as setTabTitle, open as openTab, focusMain, mainActive, activeTabId, canBackOut, backOut } from './tabs.js';
-import { startAutoUpdateCheck } from './updates.js';
+import { startAutoUpdateCheck, startWhatsNew } from './updates.js';
 import { toast, popover, closePopover, promptText, dialog } from './ui.js';
 import { pinPopover, quickPin } from './pins.js';
 import { downloadMany, selBar, openExternal, savePost, interceptLinks } from './actions.js';
@@ -1718,6 +1718,7 @@ function boot() {
   setupTouch();
   startAutoSync();
   startAutoUpdateCheck((section) => openSettings(section));
+  startWhatsNew((section) => openSettings(section));
   applyRoute();
   history.replaceState({ n: 0, t: activeTabId() }, '');
   // quietly keep followed artists fresh
