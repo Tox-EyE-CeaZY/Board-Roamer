@@ -134,7 +134,7 @@ export function openSettings(section) {
   paintProv();
 
   /* --- sync */
-  const syncBox = h('div', { class: 'sync-box' });
+  const syncBox = h('div', { class: 'sync-box' }, h('div', { class: 'st-note' }, 'Loading…'));
   const paintSync = async () => {
     offStatus?.();
     offStatus = null;
@@ -217,8 +217,9 @@ export function openSettings(section) {
     }
     // desktop: share this library
     let cf;
-    try { cf = await hostConfig(); } catch { cf = null; }
-    if (!cf) return syncBox.replaceChildren(h('div', { class: 'st-note' }, 'Sync needs the Board Roamer desktop app.'));
+    let why = '';
+    try { cf = await hostConfig(); } catch (e) { cf = null; why = e.message; }
+    if (!cf) return syncBox.replaceChildren(h('div', { class: 'st-row st-wait' }, h('small', {}, why ? `Could not reach the app’s sync service (${why}). Sync needs the Board Roamer desktop app.` : 'Sync needs the Board Roamer desktop app.'), h('button', { class: 'btn', onclick: () => { syncBox.replaceChildren(h('div', { class: 'st-note' }, 'Loading…')); paintSync(); } }, 'Try again')));
     const flip = h('button', { class: 'tgl' + (cf.enabled ? ' on' : ''), role: 'switch', onclick: async () => {
       try { await hostConfig({ enabled: !cf.enabled }); } catch (e) { toast(e.message, { kind: 'err' }); }
       paintSync();
@@ -285,11 +286,12 @@ export function openSettings(section) {
   paintSync();
 
   /* --- background (desktop app only) */
-  const bgBox = h('div', { class: 'bg-box' });
+  const bgBox = h('div', { class: 'bg-box' }, h('div', { class: 'st-note' }, 'Loading…'));
   const paintBg = async () => {
     let c;
-    try { c = await (await fetch('/app/config')).json(); } catch { c = null; }
-    if (!c) return bgBox.replaceChildren(h('div', { class: 'st-note' }, 'Background options need the Board Roamer desktop app.'));
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 10000);
+    try { c = await (await fetch('/app/config', { signal: ctl.signal })).json(); } catch { c = null; } finally { clearTimeout(timer); }
+    if (!c) return bgBox.replaceChildren(h('div', { class: 'st-row st-wait' }, h('small', {}, 'Background options need the Board Roamer desktop app, and it did not answer.'), h('button', { class: 'btn', onclick: () => { bgBox.replaceChildren(h('div', { class: 'st-note' }, 'Loading…')); paintBg(); } }, 'Try again')));
     const post = async (patch) => {
       try {
         const r = await fetch('/app/config', { method: 'POST', body: JSON.stringify(patch) });
@@ -463,7 +465,7 @@ export function openSettings(section) {
     ['viewer', 'Viewer', 'Videos, zoom, scrolling, how a post opens', ['viewer']],
     ['filters', 'Blacklist & starred', 'Hidden tags and rules, starred artists and tags', ['filters', 'starred']],
     ['notifications', 'Notifications', 'New posts from follows, boards and pools', ['notifications']],
-    ['device', 'This device', 'Touch, privacy, links, running in the background', ['phone', 'links', 'background']],
+    ['device', 'This device', isAndroid() ? 'Touch, links, this phone’s options' : 'Running in the background, starting with your computer', ['phone', 'links', 'background']],
     ['sync', 'Sync', 'Pair your phone and computer', ['sync']],
     ['updates', 'Updates', 'Version and update checks', ['updates']],
     ['data', 'Data & backup', 'Backups, saved files, reset', ['data']],

@@ -337,8 +337,14 @@ export async function claimCreds() {
 
 /* ------------------------------------------------------------------ desktop: sharing controls */
 export async function hostConfig(patch) {
-  const res = await fetch('/sync/config', patch ? { method: 'POST', body: JSON.stringify(patch) } : undefined);
-  const j = await res.json();
+  // a request that never comes back must not leave the Sync page blank: give up after a while
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), patch ? 30000 : 10000);
+  let j;
+  try {
+    const res = await fetch('/sync/config', { ...(patch ? { method: 'POST', body: JSON.stringify(patch) } : {}), signal: ctl.signal });
+    j = await res.json();
+  } catch (e) { throw new Error(e.name === 'AbortError' ? 'The app did not answer in time' : e.message); }
+  finally { clearTimeout(timer); }
   if (j.error) throw new Error(j.error);
   if (patch && 'enabled' in patch) setHostEnabled(j.enabled);
   // turning sharing on, or opening a pairing, is the moment to offer the login to the next device

@@ -1994,6 +1994,21 @@ html.phone .walkbar .wb-back { flex: 0 0 52px; }
 .fa-banner { position: fixed; left: 50%; bottom: 74px; transform: translateX(-50%); z-index: 90; display: flex; align-items: center; gap: 10px; padding: 10px 16px; background: var(--bg3); color: var(--ink); border: 1px solid var(--accent); border-left-width: 4px; font: 500 12.5px var(--f-mono); cursor: pointer; box-shadow: 0 6px 24px #0006; }
 .fa-banner[hidden] { display: none; }
 .fa-banner b { color: var(--accent); }
+.fa-banner.fam-need { z-index: 760; border-left-color: var(--hot); animation: pop-in .18s var(--spring, ease) both; }
+/* the Fur Affinity panel (src/main.rs lays the real page over .fam-hole) */
+.fam { position: fixed; inset: 0; z-index: 750; display: grid; place-items: center; padding: 64px 0 24px; background: oklch(0.08 0.02 205 / .62); animation: pop-in .18s var(--ease, ease) both; }
+.fam[hidden] { display: none; }
+.fam-card { width: min(1100px, calc(100vw - 48px)); height: min(860px, 100%); display: flex; flex-direction: column; background: var(--bg); border: 1px solid var(--accent); border-radius: 16px; overflow: hidden; box-shadow: 6px 6px 0 color-mix(in oklch, var(--accent) 38%, transparent); }
+.fam-bar { flex: none; height: 38px; display: flex; align-items: center; gap: 10px; padding-left: 14px; background: var(--bg2); border-bottom: 1px solid var(--line); font: 600 11.5px var(--f-mono); letter-spacing: .08em; color: var(--ink); }
+.fam-bar b { font-weight: 800; letter-spacing: .14em; }
+.fam-mark { width: 8px; height: 8px; background: var(--accent); transform: rotate(45deg); flex: none; }
+.fam-mode { color: var(--dim); font-weight: 500; white-space: nowrap; }
+.fam-bar small { margin-left: auto; color: var(--faint); font: 500 10.5px var(--f-mono); letter-spacing: .04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fam-x { all: unset; box-sizing: border-box; width: 46px; align-self: stretch; display: grid; place-items: center; cursor: pointer; color: var(--dim); }
+.fam-x:hover { background: var(--hot); color: #fff; }
+.fam-body { flex: 1; min-height: 0; display: flex; padding: 0 10px 10px; }
+.fam-hole { flex: 1; min-height: 0; border-radius: 6px; background: var(--bg2); }
+@media (max-width: 720px) { .fam { padding: 44px 0 0; } .fam-card { width: 100vw; height: 100%; border-radius: 16px 16px 0 0; box-shadow: none; } .fam-bar small { display: none; } }
 .st-fa .st-paste { margin: 6px 0 10px; font-size: 12.5px; color: var(--dim); }
 .st-fa .st-paste summary { cursor: pointer; }
 .vbtn.local, .ibtn.local { position: relative; }
@@ -2187,3 +2202,37 @@ html.phone .walkbar .wb-back { flex: 0 0 52px; }
 .wn-g.fixes li::before { background: var(--hot); }
 .wn-g li small { font: 600 10px var(--f-mono); color: var(--faint); margin-right: 8px; letter-spacing: .06em; }
 .wn-g li.more { color: var(--faint); font-size: 12px; } .wn-g li.more::before { display: none; }
+/* ------------------------------------------------------------ settings: every control group lives on a corner-cut panel */
+.st-sec { gap: 10px; border-bottom: 0; padding-bottom: 14px; }
+.sync-box, .bg-box, .upd-box { gap: 10px; }
+.st-sec > :is(.st-row, .row-btns, .theme-groups, .prov-list, .star-list, .st-local, .upd-new),
+:is(.sync-box, .bg-box, .upd-box, .st-local) > :is(.st-row, .row-btns, .pair-qr, .upd-new, .upd-ver, .rel-list),
+.st-panel {
+  --c: 12px; --bd: var(--line2); --fill: var(--bg3);
+  position: relative; isolation: isolate; background: var(--bd); padding: 14px 18px; margin: 0;
+  clip-path: polygon(var(--c) 0, 100% 0, 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, 0 100%, 0 var(--c));
+  animation: pop-in .25s var(--ease) backwards;
+}
+.st-sec > :is(.st-row, .row-btns, .theme-groups, .prov-list, .star-list, .st-local, .upd-new)::before,
+:is(.sync-box, .bg-box, .upd-box, .st-local) > :is(.st-row, .row-btns, .pair-qr, .upd-new, .upd-ver, .rel-list)::before,
+.st-panel::before {
+  content: ''; position: absolute; inset: 1px; z-index: -1; background: var(--fill); pointer-events: none;
+  clip-path: polygon(calc(var(--c) - .4px) 0, 100% 0, 100% calc(100% - var(--c) + .4px), calc(100% - var(--c) + .4px) 100%, 0 100% , 0 calc(var(--c) - .4px));
+}
+.st-sec > .row-btns, :is(.sync-box, .bg-box, .upd-box) > .row-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.upd-new { --bd: var(--accent); }
+/* the desktop two-column rows had their own dividers: the panel replaces them */
+.settings.wide .st-sec > .st-row, .settings.wide :is(.sync-box, .bg-box, .upd-box, .st-local) > .st-row { border-top: 0; padding: 14px 18px; }
+.settings .st-row .btn, .settings .row-btns .btn:not(.primary):not(.danger) { background: var(--bg2); }
+@media (hover: hover) { .settings .st-row .btn:hover, .settings .row-btns .btn:not(.primary):not(.danger):hover { background: var(--accent); } }
+.st-note { padding: 2px 4px 4px; }
+.st-sec h3 { margin-bottom: 4px; }
+.st-body.single .st-sec { padding-top: 14px; }
+.st-wait { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.st-wait small { flex: 1 1 200px; }
+@media (max-width: 760px) { .st-sec > .st-row, :is(.sync-box, .bg-box, .upd-box) > .st-row { padding: 12px 14px; } }
+.settings.phone-nav .st-row:not(.col) { flex-wrap: wrap; }
+.settings.phone-nav .st-row > .input { flex: 1 1 160px; min-width: 0; width: auto; }
+.settings.phone-nav .st-sec > .row-btns, .settings.phone-nav :is(.sync-box, .bg-box, .upd-box) > .row-btns { padding: 12px 14px; }
+.settings.phone-nav .row-btns .btn { margin: 0; }
+html.phone .settings .st-sec > .st-row, html.phone .settings :is(.sync-box, .bg-box, .upd-box, .st-local) > .st-row { padding: 12px 14px; }

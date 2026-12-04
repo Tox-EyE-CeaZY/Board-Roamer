@@ -45,7 +45,7 @@ const hashOf = (path, params = {}) => {
 let banner = null;
 export function initFaBanner() {
   if (banner || !faSupported()) return;
-  banner = h('button', { class: 'fa-banner', hidden: true, onclick: () => faVerify().then(() => toast('A Fur Affinity window opened. Finish the check there; this closes by itself.', { ms: 4200 })) },
+  banner = h('button', { class: 'fa-banner', hidden: true, onclick: () => faVerify(faState.challengeUrl).then(() => toast('Fur Affinity’s check opened here. Finish it; this closes by itself.', { ms: 4200 })) },
     h('i', { html: icon('info', 15) }), h('span', {}, 'Fur Affinity needs a quick check. ', h('b', {}, 'Tap to verify')));
   document.body.append(banner);
   on('fa-state', () => (banner.hidden = !faState.challenge));
@@ -295,7 +295,10 @@ function renderHome(root, ctx, p) {
   return grid.gal;
 }
 
+let keepOrder = null; // the Following list as it was when an artist was opened: Back shows it in that same order (opening them clears their "new", which would move them)
 function followingPane(ctx) {
+  const frozen = keepOrder;
+  keepOrder = null;
   const wrap = h('div', { class: 'fa-follow' });
   const tools = h('div', { class: 'fa-ftools' }); // lives in the toolbar row above
   const list = () => subs.all().filter((f) => f.p === 'fa');
@@ -312,13 +315,13 @@ function followingPane(ctx) {
       ]);
     } });
     tools.replaceChildren(...[
-      fl.length ? h('button', { class: 'btn primary', title: 'Look for new submissions from the artists you follow', html: icon('refresh', 15) + '<span>Check for new</span>', onclick: check }) : h('button', { class: 'btn primary', title: 'Reads the watch list page you can see in the Fur Affinity window, once, when you tap', html: icon('download', 15) + '<span>Import my watch list</span>', onclick: () => importWatchList(paint) }),
+      fl.length ? h('button', { class: 'btn primary', title: 'Look for new submissions from the artists you follow', html: icon('refresh', 15) + '<span>Check for new</span>', onclick: check }) : h('button', { class: 'btn primary', title: 'Reads the watch list page you can see in the Fur Affinity panel, once, when you tap', html: icon('download', 15) + '<span>Import my watch list</span>', onclick: () => importWatchList(paint) }),
       more,
     ]);
     wrap.replaceChildren(
       fl.length ? null : h('p', { class: 'fa-fl-intro' }, 'You are not following anyone from Fur Affinity yet. Open an artist and tap Follow, or import your watch list. Following is Board Roamer’s own list; Fur Affinity’s watch feed opens on the site.'),
       paused.length ? h('p', { class: 'fa-fl-note', title: 'Fur Affinity asks apps to stay away while it is busy. Checks continue by themselves.' }, `Fur Affinity is busy, so checking is paused for ${paused.length === fl.length ? 'everyone' : paused.length + ' of ' + fl.length + ' artists'}. It continues by itself.`) : null,
-      h('div', { class: 'fa-fl-grid' }, fl.sort((a, b) => (b.newCount || 0) - (a.newCount || 0) || a.t.localeCompare(b.t)).map((f) => h('button', { class: 'fa-fl', 'data-fa-user': f.t, onclick: () => ctx.go(hashOf('/user/' + enc(f.t))) },
+      h('div', { class: 'fa-fl-grid' }, fl.sort((a, b) => (frozen ? (frozen.indexOf(a.id) + 1 || 1e9) - (frozen.indexOf(b.id) + 1 || 1e9) : 0) || (b.newCount || 0) - (a.newCount || 0) || a.t.localeCompare(b.t)).map((f) => h('button', { class: 'fa-fl', 'data-fa-user': f.t, onclick: () => ((keepOrder = [...wrap.querySelectorAll('.fa-fl')].map((e) => subs.find('fa', e.dataset.faUser)?.id)), ctx.go(hashOf('/user/' + enc(f.t)))) },
         h('span', { class: 'fa-fl-thumbs' + (f.thumbs?.length ? '' : ' empty'), 'data-i': f.thumbs?.length ? '' : (f.t[0] || '?').toUpperCase() }, (f.thumbs || []).slice(0, 3).map((u) => cachedImg(u))),
         h('b', {}, pretty(f.t)), h('small', {}, f.err && !isPaused(f) ? f.err : f.newCount ? `${f.newCount} new${f.latestAt ? ' · latest ' + ago(f.latestAt) : ''}` : f.latestAt ? 'latest ' + ago(f.latestAt) : f.checked ? 'nothing posted' : 'tap Check for new')))));
   };
@@ -358,7 +361,7 @@ async function importWatchList(done) {
   let timer = 0;
   const auto = h('button', { class: 'btn primary', html: icon('download', 15) + '<span>Open my watch list and import it</span>', onclick: async () => {
     auto.disabled = true;
-    status.textContent = 'A Fur Affinity window opened. Sign in there if it asks; the list is read once the page shows it.';
+    status.textContent = 'Fur Affinity opened here. Sign in there if it asks; the list is read once the page shows it.';
     await faWatchStart();
     clearInterval(timer);
     const t0 = Date.now();
@@ -369,7 +372,7 @@ async function importWatchList(done) {
     }, 1500);
   } });
   const body = h('div', { class: 'dlg-text' },
-    h('p', {}, 'Board Roamer opens your own watch list page in its Fur Affinity window, the same page you would open yourself, and reads the names you see there. It visits the list (one page at a time, a second apart, if it has several pages) only when you tap, and follows nothing until you confirm the list.'),
+    h('p', {}, 'Board Roamer opens your own watch list page in a Fur Affinity panel, the same page you would open yourself, and reads the names you see there. It visits the list (one page at a time, a second apart, if it has several pages) only when you tap, and follows nothing until you confirm the list.'),
     h('div', { class: 'row-btns' }, auto, h('button', { class: 'btn', onclick: () => openExternal(P_BUDDY), html: icon('external', 14) + '<span>Open it in my browser</span>' })),
     status,
     h('details', {}, h('summary', {}, 'Or paste the page by hand'), h('p', { class: 'st-note' }, 'Select the whole watch list page in your browser (Ctrl+A), copy it (Ctrl+C), and paste it here. The artists are read from the page’s links.'), area),
@@ -432,17 +435,20 @@ function renderUser(root, ctx, name, p) {
   const tab = ['profile', 'gallery', 'scraps', 'favs', 'folders', 'folder'].includes(p.get('t')) ? p.get('t') : 'profile';
   const home = tab === 'profile';
   const prov = getProvider('fa');
+  const followed = subs.find('fa', name);
+  if (followed) subs.markSeen(followed.id); // you are looking at them now: their "new" count is cleared
   const title = h('h1', {}, pretty(name));
   const sub = h('p', { class: 'fa-sub' }, '@' + name);
   const avatar = h('div', { class: 'fa-av' }, h('span', {}, name.slice(0, 1).toUpperCase()));
   const stats = h('div', { class: 'fa-nums', hidden: true });
   const actions = h('div', { class: 'fa-act' });
+  let known = false; // set once their page has answered, so Watch is not offered before we know whether you already watch them
   let watching = false; // what their page says about your watch on Fur Affinity (known once it has loaded, when signed in)
   const paintFollow = () => {
     const on = !!subs.find('fa', name);
     actions.replaceChildren(...[
-      h('button', { class: 'btn' + (on ? ' primary' : ''), title: 'Board Roamer’s own follow: new posts show up in Follows. It does not watch them on Fur Affinity', onclick: () => (follow(name, 'fa'), setTimeout(paintFollow, 50)), html: icon(on ? 'bellOn' : 'bell', 15) + `<span>${on ? 'Following' : 'Follow'}</span>` }),
-      home ? h('button', { class: 'btn fa-watch' + (watching ? ' primary' : ''), title: watching ? 'You watch them on Fur Affinity. Tap to stop watching' : 'Watch them on Fur Affinity (needs your sign-in)', onclick: async (e) => {
+      h('button', { class: 'btn' + (on ? ' primary' : ''), title: 'Board Roamer’s own follow: new posts show up in Follows. Watching them on Fur Affinity follows them here too, but following here does not watch them there', onclick: () => (follow(name, 'fa'), setTimeout(paintFollow, 50)), html: icon(on ? 'bellOn' : 'bell', 15) + `<span>${on ? 'Following' : 'Follow'}</span>` }),
+      home ? h('button', { class: 'btn fa-watch' + (watching ? ' primary' : ''), disabled: !known, title: !known ? 'Checking whether you already watch them' : watching ? 'You watch them on Fur Affinity. Tap to stop watching' : 'Watch them on Fur Affinity (needs your sign-in)', onclick: async (e) => {
         if (!faState.loggedIn) return toast('Sign in to Fur Affinity first (Settings > Fur Affinity)', { ms: 2600 }), faLogin();
         const b = e.currentTarget;
         if (b.classList.contains('busy')) return;
@@ -450,10 +456,15 @@ function renderUser(root, ctx, name, p) {
         const want = !watching;
         b.querySelector('span').textContent = want ? 'Watching…' : 'Unwatching…'; // stays until Fur Affinity has answered (up to a minute)
         const r = await faWatchAct(name, want).catch((err) => ({ ok: false, error: err.message }));
-        if (r.ok) (watching = r.watching), toast(watching ? 'Now watching ' + pretty(name) : 'No longer watching ' + pretty(name), { ms: 2400 });
+        if (r.ok) {
+          watching = r.watching;
+          // watching on Fur Affinity also follows in Board Roamer (already followed: left alone). Unwatching keeps the follow.
+          if (watching && !subs.find('fa', name)) follow(name, 'fa');
+          else toast(watching ? 'Now watching ' + pretty(name) : 'No longer watching ' + pretty(name) + ' (still in your Follows)', { ms: 2400 });
+        }
         else toast((r.error || 'That did not work') + '. Nothing was changed on Fur Affinity.', { kind: 'err', ms: 6000 });
         paintFollow();
-      }, html: icon(watching ? 'check' : 'eye', 15) + `<span>${watching ? 'Watched' : 'Watch'}</span>` }) : null,
+      }, html: icon(watching ? 'check' : 'eye', 15) + `<span>${!known ? 'Checking…' : watching ? 'Watching' : 'Watch'}</span>` }) : null,
       home ? h('button', { class: 'btn', onclick: () => openExternal(faUrl.journals(name)), html: icon('book', 15) + '<span>Journals</span>', title: 'Journals open on Fur Affinity' }) : null,
       linked(name),
     ].filter(Boolean));
@@ -492,8 +503,9 @@ function renderUser(root, ctx, name, p) {
     title.textContent = u.display || pretty(name);
     const parts = [`@${u.lower || name}`, u.title, u.registered ? 'joined ' + new Date(u.registered).toLocaleDateString(undefined, { year: 'numeric', month: 'short' }) : '', u.aliases?.length ? 'was ' + u.aliases.slice(0, 3).join(', ') : ''].filter(Boolean);
     sub.replaceChildren(...[parts.join(' · '), u.watching && !home ? h('em', { class: 'fa-watching' }, 'Watched') : null].filter(Boolean));
-    if (u.watching != null && watching !== u.watching) {
-      watching = u.watching;
+    if (!known || (u.watching != null && watching !== u.watching)) {
+      known = true;
+      if (u.watching != null) watching = u.watching;
       paintFollow();
     }
     if (u.avatar && !pictured) {
@@ -521,6 +533,7 @@ function renderUser(root, ctx, name, p) {
         };
         repaint();
       }).catch((e) => {
+        if (!known) (known = true), paintFollow(); // the page did not load: the button works as before
         if (noSuchUser(e)) return host.replaceChildren(missingUser(e, name, ctx));
         host.replaceChildren(h('div', { class: 'empty-state err' }, h('h2', {}, e.needsLogin ? 'Sign in to Fur Affinity' : 'That did not load'), h('p', {}, e.message),
           h('div', { class: 'row-btns' }, e.needsLogin ? h('button', { class: 'btn primary', onclick: () => faLogin() }, 'Sign in') : null, h('button', { class: 'btn', onclick: load }, 'Try again'))));
@@ -796,7 +809,7 @@ export function faSettingsBox(rerender) {
     const sign = faState.connected
       ? [h('div', { class: 'st-row' }, h('div', {}, h('b', {}, faState.loggedIn === false ? 'Sign-in expired' : faState.me ? `Signed in as ${faState.me}` : 'Signed in'), h('small', {}, 'Your session stays on this computer. Board Roamer never sees your password, and it is never synced')),
         h('div', { class: 'row-btns' }, h('button', { class: 'btn', onclick: () => faLogin() }, 'Sign in again'), h('button', { class: 'btn', onclick: async () => { const { faDisconnect } = await import('./fa.js'); await faDisconnect(); paint(); toast('Disconnected from Fur Affinity', { ms: 1600 }); } }, 'Disconnect')))]
-      : [h('div', { class: 'st-row' }, h('div', {}, h('b', {}, 'Sign in to Fur Affinity'), h('small', {}, 'A window opens on Fur Affinity’s own login page. Board Roamer only keeps the session it gives, so Mature and Adult art can show')),
+      : [h('div', { class: 'st-row' }, h('div', {}, h('b', {}, 'Sign in to Fur Affinity'), h('small', {}, 'Fur Affinity’s own login page opens inside Board Roamer. Board Roamer only keeps the session it gives, so Mature and Adult art can show')),
         h('button', { class: 'btn primary', onclick: async () => { await faLogin(); const t = setInterval(async () => { await faStatus(); if (faState.connected || !box.isConnected) { clearInterval(t); paint(); } }, 1500); } }, 'Sign in'))];
     const paste = h('details', { class: 'st-paste' }, h('summary', {}, 'Or paste the two cookies by hand'),
       h('p', { class: 'st-note' }, 'In a browser signed in to Fur Affinity, copy the values of the cookies named a and b. They are kept on this computer only.'),

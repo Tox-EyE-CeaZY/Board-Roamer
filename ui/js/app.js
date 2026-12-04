@@ -5,6 +5,7 @@ import { refreshLib, toggleLibrary } from './library.js';
 import { startWatch } from './watch.js';
 import { startWidgets } from './widgets.js';
 import { renderLocal } from './local.js';
+import { initFaModal } from './famodal.js';
 import { renderFa, initFaBanner, faHomeView, richNodes } from './fapage.js';
 import { faSupported, faUserIn, faLink, faIndex, faUrl } from './fa.js';
 import { MultiFeed } from './multi.js';
@@ -390,7 +391,7 @@ function restoreRoam(r) {
 
 /** The content may still be arriving (pages render async): keep trying for a moment. */
 function restoreScroll(top) {
-  if (!top) return;
+  if (top == null) return; // 0 is a position too: coming back to a page that was at the top must not inherit the scroll of the page that covered it
   let tries = 0;
   const step = () => {
     const el = scrollEl();
@@ -1665,6 +1666,7 @@ function boot() {
   buildRail();
   paintLocalNav();
   initFaBanner();
+  initFaModal();
   // any Fur Affinity link the app can show opens inside it, wherever it was clicked
   interceptLinks((url) => {
     if (!S('faOn') || !faSupported()) return false;
