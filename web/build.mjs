@@ -13,6 +13,7 @@ rmSync(dist, { recursive: true, force: true });
 mkdirSync(dist, { recursive: true });
 cpSync(join(root, 'ui'), dist, { recursive: true });
 cpSync(join(here, 'shell', 'icons'), join(dist, 'icons'), { recursive: true });
+cpSync(join(here, 'shell', 'web.css'), join(dist, 'css', 'web.css'));
 
 for (const f of ['web-shell.js', 'sw.js']) {
   writeFileSync(join(dist, f), readFileSync(join(here, 'shell', f), 'utf8').replaceAll('@@VERSION@@', version));
@@ -24,6 +25,8 @@ html = html
   .replace('<script type="module" src="js/app.js"></script>', '<script src="web-shell.js"></script>\n  <script type="module" src="js/app.js"></script>');
 if (!html.includes('web-shell.js') || !html.includes('manifest.webmanifest')) throw new Error('index.html did not take the web additions');
 html = html.replace(/<base [^>]*>/, '');
+html = html.replace('<link rel="stylesheet" href="css/mobile.css">', '<link rel="stylesheet" href="css/mobile.css">\n  <link rel="stylesheet" href="css/web.css">');
+if (!html.includes('css/web.css')) throw new Error('web.css was not linked');
 // Absolute asset paths so deep links like /roam?tags=... still load css and scripts.
 html = html.replace(/(href|src)="(css|js|icons|vendor|fonts)\//g, '$1="/$2/');
 writeFileSync(join(dist, 'index.html'), html);
