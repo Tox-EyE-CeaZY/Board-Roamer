@@ -44,11 +44,13 @@ const manifest = {
 };
 writeFileSync(join(dist, 'manifest.webmanifest'), JSON.stringify(manifest, null, 2));
 
+writeFileSync(join(dist, 'version.json'), JSON.stringify({ version }));
 writeFileSync(join(dist, '_redirects'), '/* /index.html 200\n');
 writeFileSync(join(dist, '_routes.json'), JSON.stringify({ version: 1, include: ['/img', '/relay', '/auth/*'], exclude: [] }));
 writeFileSync(join(dist, '_headers'), [
   '/*', '  X-Content-Type-Options: nosniff', '  Referrer-Policy: strict-origin-when-cross-origin', '',
   '/sw.js', '  Cache-Control: no-cache', '',
+  '/version.json', '  Cache-Control: no-store', '',
   '/manifest.webmanifest', '  Content-Type: application/manifest+json', '',
 ].join('\n'));
 console.log(`web/dist built, version ${version}${existsSync(join(dist, 'index.html')) ? '' : ' (missing index)'}`);
