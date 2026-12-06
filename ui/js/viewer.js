@@ -358,6 +358,7 @@ export class Viewer {
     if (vid) { el.muted = true; el.pause(); el.addEventListener('play', () => el.classList.contains('blurred') && el.pause()); }
     const reveal = () => {
       this._unblur.add(postKey(post));
+      this.media?.classList.remove('blurred'); // the live picture: `el` may have been swapped for the full-size copy
       el.classList.remove('blurred');
       this.root.classList.remove('blur-on');
       this.bg.style.backgroundImage = `url("${post.thumb}")`;
@@ -445,6 +446,7 @@ export class Viewer {
             }
           }
           if (this.media === img && img.isConnected) {
+            next.classList.toggle('blurred', img.classList.contains('blurred')); // the clone was made before a reveal may have happened
             img.replaceWith(next);
             this.media = next;
             this._paint();
