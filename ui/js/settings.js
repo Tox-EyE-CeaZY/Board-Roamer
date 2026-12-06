@@ -15,17 +15,20 @@ import { checkForUpdate, installUpdate, onUpdate, appInfo, fetchReleases } from 
 import { isPhone, isTouch, isAndroid, native, isWeb, isBrowserTab } from './platform.js';
 import { isNative } from './titlebar.js';
 import { THEME_GROUPS } from './themes.js';
+import { falvionState, onFalvion, refreshFalvion, signIn as falvionSignIn, signOut as falvionSignOut, autoSignIn, setAutoSignIn } from './falvion.js';
 
 let panel = null;
 
 
-let offStatus = null, offUpd = null, offKey = null;
+let offStatus = null, offUpd = null, offKey = null, offFalv = null;
 export function closeSettings() {
   if (!panel) return;
   offStatus?.();
   offUpd?.();
   offKey?.();
   offKey = null;
+  offFalv?.();
+  offFalv = null;
   const p = panel;
   panel = null;
   p.classList.remove('in');
@@ -352,6 +355,32 @@ export function openSettings(section) {
   });
   appInfo().then(() => checkForUpdate().catch(() => {}));
 
+  /* --- Falvion account (web only): optional sign-in, see falvion.js */
+  const falvBox = h('div', { class: 'st-falvion' });
+  const paintFalv = () => {
+    const { configured, user } = falvionState();
+    if (!configured) { falvBox.replaceChildren(h('div', { class: 'st-note' }, 'Signing in with Falvion isn’t set up on this site yet. Everything works without it.')); return; }
+    const auto = h('button', { class: 'tgl' + (autoSignIn() ? ' on' : ''), role: 'switch', onclick: () => { setAutoSignIn(!autoSignIn()); auto.classList.toggle('on', autoSignIn()); } }, h('i'));
+    const autoRow = h('div', { class: 'st-row' }, h('div', {}, h('b', {}, 'Sign me in automatically'), h('small', {}, 'When you are already signed in to Falvion in this browser, Board Roamer signs you in by itself')), auto);
+    if (!user) {
+      falvBox.replaceChildren(
+        h('div', { class: 'st-note' }, 'Optional. Board Roamer works the same without an account. Signing in only tells Board Roamer your Falvion username, display name, picture and whether your account is 18+. Nothing you browse here is sent to Falvion.'),
+        h('div', { class: 'row-btns' }, h('button', { class: 'btn primary', onclick: falvionSignIn }, 'Sign in with Falvion')),
+        autoRow);
+      return;
+    }
+    const pic = user.avatar_url ? h('img', { src: user.avatar_url, alt: '', referrerpolicy: 'no-referrer', style: 'width:44px;height:44px;border-radius:50%;object-fit:cover;flex:none' })
+      : h('span', { style: 'width:44px;height:44px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:700;background:var(--acc,#b1ef4a);color:#000;flex:none' }, (user.display_name || '?').slice(0, 1).toUpperCase());
+    falvBox.replaceChildren(
+      h('div', { class: 'st-falv-who', style: 'display:flex;align-items:center;gap:12px;padding:12px 0' }, pic, h('div', { style: 'display:flex;flex-direction:column;min-width:0' }, h('b', {}, user.display_name), h('small', {}, '@' + user.username + ' on Falvion'))),
+      h('div', { class: 'row-btns' },
+        user.profile_url ? h('button', { class: 'btn', onclick: () => openExternal(user.profile_url) }, 'Falvion profile') : null,
+        h('button', { class: 'btn', onclick: async () => { await falvionSignOut(); } }, 'Sign out')),
+      autoRow,
+      h('div', { class: 'st-note' }, 'Signing out here keeps you signed in to Falvion. To remove Board Roamer’s access completely, use Falvion’s Settings > Account > Connected apps.'));
+  };
+  if (isWeb()) { paintFalv(); offFalv = onFalvion(paintFalv); refreshFalvion(); }
+
   /* --- starred */
   const starBox = h('div', { class: 'star-list' });
   const paintStars = () => {
@@ -371,6 +400,7 @@ export function openSettings(section) {
     h('div', { class: 'theme-row' }, list.map(([id, name, mode, bg, hue]) => h('button', { class: 'theme-card' + (S('theme') === id ? ' on' : ''), title: name, style: `--tb:${bg};--ta:oklch(${mode === 'dark' ? '.86 .2' : '.58 .21'} ${hue})`, onclick: () => { setS('theme', id); setS('hue', hue); themeRow.querySelectorAll('.theme-card').forEach((c) => c.classList.toggle('on', c.title === name)); } }, h('i'), h('span', {}, name)))))));
 
   body.append(
+    isWeb() ? sec('account', 'Falvion account', falvBox) : null,
     sec('source', 'Source', provBox, credBox,
       h('div', { class: 'st-row col' }, h('div', { class: 'st-line' }, h('b', {}, 'User-Agent'), h('small', {}, 'e621 asks for a descriptive one')),
         h('input', { class: 'input', value: S('ua'), placeholder: 'BoardRoamer/0.1 (by yourname on e621)', spellcheck: 'false', oninput: (e) => setS('ua', e.target.value.trim()) }))),
@@ -460,6 +490,7 @@ export function openSettings(section) {
   /* --- categories: a menu of areas, each one a page holding everything for that area */
   const phone = isPhone();
   const CATS = [
+    ['account', 'Falvion account', 'Sign in with Falvion (optional)', ['account']],
     ['sources', 'Sources', 'Booru site and logins, Fur Affinity, local folders', ['source', 'fa', 'local']],
     ['look', 'Look & layout', 'Theme, home screen, tabs, gallery', ['look', 'gallery']],
     ['viewer', 'Viewer', 'Videos, zoom, scrolling, how a post opens', ['viewer']],

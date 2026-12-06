@@ -1,0 +1,38 @@
+# Sign in with Falvion (web app only)
+
+Optional sign-in for the web build: Falvion is the login, Board Roamer only learns who you are. Everything still works without it.
+
+## Pieces
+- Server (Pages Functions): `web/lib/falvion.js` (helpers, settings list at the top), `web/functions/auth/falvion/login.js`,
+  `web/functions/auth/falvion/callback.js`, `web/functions/auth/me.js`, `web/functions/auth/logout.js`. `_routes.json` includes `/auth/*`;
+  the service worker never touches `/auth/`.
+- Page: `ui/js/falvion.js` (state, messages, automatic sign-in), Settings > Falvion account (`settings.js`, web only),
+  `startFalvion()` in app.js boot, and the early silent check plus `?falvion=` capture at the top of `web/shell/web-shell.js`.
+
+## Flow
+OAuth 2.0 authorization code + PKCE (S256) + state + nonce against Falvion (`/api/oauth2/authorize`, `/token`, `/userinfo`, `/revoke`).
+- login: random state/nonce/verifier sealed (AES-GCM, key from `BR_SESSION_SECRET`) into `__Host-br_oauth` (10 min), then to Falvion.
+- callback: state must match (constant time), `iss` must be Falvion, code swapped on the server with the client secret, nonce checked,
+  userinfo read. Session cookie `__Host-br_session` (httpOnly, Secure, Lax, 30 days, encrypted): Falvion id, username, display name,
+  avatar, profile link, adult flag, refresh token. Back to `/?falvion=<result>#<route>`; results: ok, ok_silent, silent_no, denied,
+  adults_only, error, expired, not_configured.
+- `/auth/me`: every 10 minutes refreshes with Falvion (rotating refresh token). Revoked/disconnected -> cookie cleared, `ended: true`.
+  `reason: rotated_recently` (two tabs raced) keeps the session. Falvion down -> keeps the cached profile.
+- `/auth/logout` (POST, own origin only): revokes at Falvion, clears the cookie, sets `br1:falvionOff` so it doesn't sign straight back in.
+
+## Automatic sign-in
+A silent trip (`prompt=none`) to Falvion: signed in there -> back signed in, no click (Falvion marks Board Roamer first-party);
+not signed in -> back with silent_no. At most once per browser session (`sessionStorage br1:falvionTried`), not again for 6 hours after
+a "no" (`br1:falvionNoAt`), never while `br1:falvionOff` is set (Sign out, or the toggle in Settings). web-shell.js does it before the app
+paints once this browser has seen `br1:falvionConf=1`; the very first time, falvion.js does it after `/auth/me`.
+
+## Settings (Cloudflare Pages project board-roamer-app > Settings > Variables and Secrets, Production)
+`FALVION_CLIENT_SECRET` (secret, from Falvion's admin "Sign in with Falvion: apps"), `BR_SESSION_SECRET` (secret, 32+ random characters).
+Optional: `FALVION_URL` (default https://rp.falvion.net), `FALVION_CLIENT_ID` (default board-roamer), `BR_PUBLIC_URL` (default the request's
+origin; the registered return address is `<that>/auth/falvion/callback`). Missing secrets = feature off, button hidden.
+Preview deployments (*.pages.dev) are not registered at Falvion, so sign-in only works on the real address.
+
+## Not done
+- The adult flag is stored but nothing is gated on it yet (Falvion already refuses under-18 accounts for this app).
+- No sync of library or taste data through the account yet; this is identity only.
+- Local test: `FALVION_CLIENT_SECRET=... BR_SESSION_SECRET=... FALVION_URL=http://localhost:9000 node dev-server.mjs` against a local Falvion.

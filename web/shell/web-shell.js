@@ -16,6 +16,23 @@
   const realFetch = window.fetch.bind(window);
   const enc = encodeURIComponent;
 
+  /* ---------------------------------------------------------------- Sign in with Falvion (ui/js/falvion.js) */
+  // The callback comes back as /?falvion=<result>#<route>; keep the result for the app before the address is tidied below.
+  try {
+    const u = new URL(location.href);
+    const res = u.searchParams.get('falvion');
+    if (res && /^[a-z_]{1,20}$/.test(res)) window.__BR_FALVION_RESULT__ = res;
+    // Automatic sign-in before the app paints, when this browser has seen sign-in set up and nobody is signed in here yet.
+    // Same rules as falvion.js maySilent(): once a browser session, 6 hours after a "no", never after Sign out.
+    const ls = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+    if (!res && ls('br1:falvionConf') === '1' && !ls('br1:falvionUser') && ls('br1:falvionOff') !== '1'
+      && Date.now() - Number(ls('br1:falvionNoAt') || 0) > 6 * 3600 * 1000 && !sessionStorage.getItem('br1:falvionTried')) {
+      sessionStorage.setItem('br1:falvionTried', '1');
+      const ret = location.hash.startsWith('#/') ? location.hash : '';
+      location.replace('/auth/falvion/login?silent=1&return_to=' + encodeURIComponent(ret));
+    }
+  } catch { /* storage blocked: no automatic sign-in */ }
+
   /* ---------------------------------------------------------------- deep links */
   try {
     const u = new URL(location.href);
