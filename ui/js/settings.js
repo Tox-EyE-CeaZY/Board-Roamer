@@ -385,7 +385,7 @@ export function openSettings(section) {
       cloudRow,
       h('div', { class: 'st-note' }, 'Your theme, accent, viewer and reader choices, blacklist and starred tags follow your account to every device you sign in on, and everything is still stored on each device. Changes from two devices are merged setting by setting, so neither overwrites the other. Logins, layout size and notification choices stay on each device.'),
       h('div', { class: 'row-btns' },
-        user.profile_url ? h('button', { class: 'btn', onclick: () => openExternal(user.profile_url) }, 'Open on Falvion') : null,
+        h('button', { class: 'btn', onclick: () => openExternal('https://falvion.net', true) }, 'Open Falvion'),
         h('button', { class: 'btn', onclick: async () => { await falvionSignOut(); } }, 'Sign out')),
       ...(autoRow ? [autoRow] : []),
       h('div', { class: 'st-note' }, 'Signing out here keeps you signed in to Falvion. To remove Board Roamer’s access completely, use Falvion’s Settings > Account > Connected apps.'));

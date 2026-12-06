@@ -37,7 +37,7 @@ export async function onRequestGet({ request, env }) {
   let user;
   try { user = await falvionUser(cfg, tok.data.access_token); } catch { user = null; }
   if (!user || (tok.data.user_id && String(tok.data.user_id) !== String(user.sub))) return back('error');
-  const sess = sessionFrom(user, tok.data.refresh_token);
+  const sess = sessionFrom(user, tok.data.refresh_token, null, tok.data);
   if (flow.nt) return back('ok', await seal(cfg.sessionSecret, 'ticket', { sess, c: flow.nc, exp: Math.floor(Date.now() / 1000) + TICKET_SECONDS }));
   const session = await seal(cfg.sessionSecret, 'session', sess);
   return back(flow.q ? 'ok_silent' : 'ok', [cookie(SESSION_COOKIE, session, SESSION_DAYS * 86400)]);

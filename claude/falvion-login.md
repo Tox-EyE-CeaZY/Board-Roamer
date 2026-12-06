@@ -68,9 +68,9 @@ Theme and the rest of the synced settings follow the Falvion account on every de
 - Client `ui/js/cloudsync.js`: POST `/auth/sync {doc:{settings,settingsT}}` through `accountCall()` (falvion.js: cookie on web, Bearer on native); the answer is
   the merged doc, merged again locally and applied. Runs after sign-in, at start, ~6 s after a setting changes, on return to the app, every 5 min.
   Setting `cloudSync` (per device, default on) + status line in Settings > Falvion account.
-- Server `web/functions/auth/sync.js`: merges with the stored copy (`settings:<falvion id>` in KV `BR_SYNC`), keeps only plain keys/size limits, clamps
-  timestamps to now+5 min (a wrong clock can't win forever), also keeps the Falvion session fresh. Without the KV binding it answers `sync:false` and the app says
-  "Not set up on this site yet".
-- **Setup (Cloudflare, once):** create a KV namespace and bind it as `BR_SYNC` on the Pages project `board-roamer-app` (Production and Preview).
+- Server `web/functions/auth/sync.js`: reads the stored copy from **Falvion's database** (`GET/PUT /api/oauth2/app-data`, spec in `falvion-app-data.md`; this
+  server stores nothing), merges, writes back with the version it read (retry on 409), keeps only plain keys/size limits, clamps timestamps to now+5 min,
+  and keeps the Falvion session fresh (the access token is cached in the session as `at`/`ate`). 403/404/405/501 from Falvion = not shipped yet: the answer is
+  `sync:false` and Settings says "Not syncing yet". No Cloudflare storage is used.
 - Clock skew between devices can make an older change win by the skew; acceptable, same as the LAN sync.
-- Test: mock Falvion + dev-server (two clients merge per setting) and Playwright with two signed-in browsers (theme + blacklist from A, hue from D, nothing lost).
+- Test: mock Falvion with an app-data table + dev-server (two clients merge per setting) and Playwright with two signed-in browsers (theme + blacklist from A, hue from D, nothing lost).

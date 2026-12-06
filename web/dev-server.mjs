@@ -18,8 +18,7 @@ const dist = join(dirname(fileURLToPath(import.meta.url)), 'dist');
 const port = Number(process.argv[2]) || 8788;
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff' };
 const fns = { '/relay': relay, '/img': img, '/auth/falvion/login': falvionLogin, '/auth/falvion/callback': falvionCallback, '/auth/me': authMe, '/auth/logout': authLogout, '/auth/sync': authSync };
-const kv = new Map(); // stands in for the BR_SYNC KV namespace
-const env = { BR_SYNC: { get: async (k) => (kv.has(k) ? JSON.parse(kv.get(k)) : null), put: async (k, v) => void kv.set(k, v) }, FALVION_CLIENT_SECRET: process.env.FALVION_CLIENT_SECRET, BR_SESSION_SECRET: process.env.BR_SESSION_SECRET, FALVION_URL: process.env.FALVION_URL, FALVION_CLIENT_ID: process.env.FALVION_CLIENT_ID, BR_PUBLIC_URL: process.env.BR_PUBLIC_URL };
+const env = { FALVION_CLIENT_SECRET: process.env.FALVION_CLIENT_SECRET, BR_SESSION_SECRET: process.env.BR_SESSION_SECRET, FALVION_URL: process.env.FALVION_URL, FALVION_CLIENT_ID: process.env.FALVION_CLIENT_ID, BR_PUBLIC_URL: process.env.BR_PUBLIC_URL };
 const handlerFor = (mod, method) => mod.onRequest || mod['onRequest' + method.charAt(0) + method.slice(1).toLowerCase()];
 
 createServer(async (req, res) => {
