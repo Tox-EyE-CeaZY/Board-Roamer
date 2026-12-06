@@ -66,6 +66,20 @@ let panes = null;
 export const getPanes = () => panes;
 export const isDual = () => !!panes;
 
+/** The invisible element whose padding tells us the status-bar safe area, so we can tell if the system already reserved the top. */
+let probe = null;
+const safeTop = () => {
+  if (!probe) { probe = document.createElement('div'); probe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding-top:env(safe-area-inset-top,0px)'; document.documentElement.append(probe); }
+  return parseFloat(getComputedStyle(probe).paddingTop) || 0;
+};
+const isIPad = () => /iPad/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+/** Installed on an iPad and shown in a window (smaller than the screen) with no top safe area: the window buttons float over the page's top-left. */
+function isIPadWindowed() {
+  if (!isPWA() || !isIPad() || isPhone()) return false;
+  const smaller = innerWidth < screen.width - 1 || innerHeight < screen.height - 1;
+  return smaller && safeTop() === 0;
+}
+
 function apply() {
   panes = readHinge();
   const dual = !!panes;
@@ -79,6 +93,7 @@ function apply() {
   root.classList.toggle('web', isWeb());
   root.classList.toggle('pwa', isPWA());
   root.classList.toggle('landscape', isLandscape());
+  root.classList.toggle('winctl', isIPadWindowed());
   ['1', '2'].forEach((n, i) => ['x', 'y', 'w', 'h'].forEach((k) => (panes ? root.style.setProperty(`--p${n}-${k}`, panes[i][k] + 'px') : root.style.removeProperty(`--p${n}-${k}`))));
   listeners.forEach((fn) => fn());
 }
