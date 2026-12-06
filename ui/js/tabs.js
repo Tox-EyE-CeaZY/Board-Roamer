@@ -16,6 +16,7 @@ import { icon } from './icons.js';
 import { S, on } from './store.js';
 import { toast, popover, closePopover } from './ui.js';
 import { showMenu } from './ctxmenu.js';
+import { isBrowserTab } from './platform.js';
 
 const KEY = 'br1:tabs';
 const VIEW_ICON = { feed: 'feed', roam: 'roam', boards: 'boards', board: 'pin', follows: 'bell', pools: 'book', pool: 'pool', trail: 'trail', local: 'folder' };
@@ -31,7 +32,16 @@ export const tabsButton = h('button', { class: 'tabs-btn', 'aria-label': 'Tabs',
 
 /* ------------------------------------------------------------------ state */
 const mode = () => S('tabs') || 'auto';
-export const tabsEnabled = () => mode() !== 'off';
+/** The in-app tab system. In a plain browser tab it stays off: the browser has real tabs (see openBrowserTab). */
+export const tabsEnabled = () => !isBrowserTab() && mode() !== 'off';
+/** Should menus offer "Open in new tab"? In-app tabs, or (in a browser) a real browser tab. */
+export const newTabsOn = () => isBrowserTab() || tabsEnabled();
+/** Open a route in a new browser tab of this same app. */
+export function openBrowserTab(hash) {
+  const url = location.origin + location.pathname + (hash && hash !== '#' ? hash : '#/');
+  const w = window.open(url, '_blank', 'noopener');
+  if (!w) toast('Your browser blocked the new tab. Allow pop-ups for this site and try again.', { ms: 4200, kind: 'err' });
+}
 const shown = () => tabsEnabled() && (mode() === 'always' || tabs.length > 1);
 const kindOf = (hash) => String(hash || '').replace(/^#\/?/, '').split(/[/?]/)[0] || 'feed';
 const cur = () => tabs.find((t) => t.id === activeId);
@@ -96,6 +106,7 @@ export const tabCount = () => tabs.length;
 
 /** Open a route in a new tab (in the background unless asked otherwise). */
 export function open(hash, { background = true, title = '', thumb = '' } = {}) {
+  if (isBrowserTab()) return openBrowserTab(hash);
   if (!tabsEnabled()) return toast('Tabs are turned off. Turn them on in Settings > Look.', { ms: 3200 });
   ensure();
   const t = make(hash, { ...(title ? { title } : {}), thumb, from: activeId });

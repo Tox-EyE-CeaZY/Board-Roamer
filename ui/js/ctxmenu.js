@@ -1,6 +1,7 @@
 import { h } from './util.js';
 import { icon } from './icons.js';
-import { isPhone, haptic } from './platform.js';
+import { isPhone, haptic, isBrowserTab } from './platform.js';
+import { openBrowserTab } from './tabs.js';
 import { dragToDismiss } from './ui.js';
 
 /**
@@ -18,6 +19,20 @@ export function closeMenu() {
   cleanup = null;
 }
 export const menuOpen = () => stack.length > 0;
+
+/* In a plain browser tab every right-click menu can open what you clicked in a real browser tab. Menus that already have an
+   "Open in new tab" item get it relabelled; anything else that is a route (a rail section, a card, a link) gets one added. */
+let ctxTarget = null;
+document.addEventListener('contextmenu', (e) => { ctxTarget = e.target; }, true);
+function withBrowserTab(list) {
+  if (!isBrowserTab()) return list;
+  let has = false;
+  const out = list.map((it) => (it.label && /\bnew tab\b/i.test(it.label) ? ((has = true), { ...it, label: it.label.replace(/\bnew tab\b/i, 'new browser tab') }) : it));
+  if (has) return out;
+  const el = ctxTarget?.closest?.('a[href^="#/"],[data-hash]');
+  const hash = el && (el.dataset.hash || el.getAttribute('href'));
+  return hash ? [...out, { sep: true }, { label: 'Open in new browser tab', icon: 'external', run: () => openBrowserTab(hash) }] : out;
+}
 
 function clean(items) {
   const out = [];
@@ -161,7 +176,7 @@ function showSheetMenu(list) {
 
 export function showMenu(x, y, items) {
   closeMenu();
-  const list = clean(items);
+  const list = withBrowserTab(clean(items));
   if (!list.length) return;
   if (isPhone()) return showSheetMenu(list);
   const el = build(list, 0);

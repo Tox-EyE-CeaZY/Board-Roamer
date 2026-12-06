@@ -3,7 +3,7 @@ import { icon } from './icons.js';
 import { S, postKey, saved } from './store.js';
 import { getProvider } from './providers.js';
 import { toast } from './ui.js';
-import { isAndroid, native } from './platform.js';
+import { isAndroid, native, isWeb, downloadsName } from './platform.js';
 
 export let lastMeta = 'off';
 
@@ -68,7 +68,7 @@ export async function downloadMany(posts, opts = {}) {
     await sleep(50);
   }
   kill();
-  toast(`Saved ${ok} of ${posts.length} to Downloads\\Board Roamer${opts.dir ? '\\' + opts.dir : ''}`, { action: last ? { label: 'Show', run: () => reveal(last) } : null, ms: 6000 });
+  toast(`Saved ${ok} of ${posts.length} to ${downloadsName()}${opts.dir && !isWeb() ? '\\' + opts.dir : ''}`, { action: last && !isWeb() ? { label: 'Show', run: () => reveal(last) } : null, ms: 6000 });
 }
 
 /** Floating action bar shown while selecting tiles. */

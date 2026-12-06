@@ -3,7 +3,7 @@ import { S, setS, boards, postKey, tagc, emit } from './store.js';
 import { getProvider } from './providers.js';
 import { toast, promptText } from './ui.js';
 import { downloadMany, openExternal, savePost } from './actions.js';
-import { isAndroid, native } from './platform.js';
+import { isAndroid, native, isBrowserTab, downloadsName } from './platform.js';
 import { faUrl, faLink } from './fa.js';
 
 /**
@@ -82,6 +82,7 @@ export function postMenu(post, { gallery, open, viewer } = {}) {
   }
   if (open) items.push({ label: 'Open', icon: 'eye', kbd: 'Enter', run: open });
   items.push(
+    isBrowserTab() && post.provider !== 'fa' && { label: 'Open in new browser tab', icon: 'plus', run: () => M.openTab(`#/roam?p=${post.provider}&post=${post.id}`) },
     { label: 'Open on site', icon: 'external', kbd: 'O', run: () => openExternal(post.url) },
     { label: 'Copy post link', icon: 'link', kbd: 'C', run: () => (copyText(post.url), toast('Post link copied', { ms: 1200 })) },
     { label: 'Share link…', icon: 'share', run: () => M.share(post) },
@@ -89,7 +90,7 @@ export function postMenu(post, { gallery, open, viewer } = {}) {
     { label: 'Copy image address', icon: 'copy', run: () => (copyText(post.full), toast('Image address copied', { ms: 1200 })) },
     { label: 'Copy tags', icon: 'tag', run: () => (copyText(Object.values(post.tags).flat().join(' ')), toast('Tags copied', { ms: 1200 })) },
     { sep: true },
-    { label: 'Save to Downloads', icon: 'download', kbd: 'S', run: () => (viewer?.download ? viewer.download() : savePost(post).then(() => toast('Saved to Downloads\\Board Roamer', { ms: 2200 })).catch((e) => toast(e.message, { kind: 'err' }))) },
+    { label: 'Save to Downloads', icon: 'download', kbd: 'S', run: () => (viewer?.download ? viewer.download() : savePost(post).then(() => toast('Saved to ' + downloadsName(), { ms: 2200 })).catch((e) => toast(e.message, { kind: 'err' }))) },
     { label: 'Pin to board', icon: 'pin', kbd: 'B', sub: boardSub([post]) },
   );
   if (prov.fav && viewer) items.push({ label: post.faved ? 'Remove favorite' : 'Favorite', icon: 'heart', kbd: 'V', run: () => viewer.toggleFav() });

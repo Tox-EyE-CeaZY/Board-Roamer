@@ -11,3 +11,4 @@ android/out/
 *.keystore
 *.jks
 android/keystore.pass
+web/dist/

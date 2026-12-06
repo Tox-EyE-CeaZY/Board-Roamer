@@ -19,6 +19,15 @@ const listeners = new Set();
 
 const A = () => window.AndroidBridge;
 export const isAndroid = () => !!A();
+/** The browser build (board.roamerapp.falvion.net): web-shell.js sets this before the app starts. */
+export const isWeb = () => !!window.__BR_WEB__;
+/** Where saved files end up, for messages. */
+export const downloadsName = () => (isWeb() ? 'Downloads' : 'Downloads\\Board Roamer');
+const mqPwa = matchMedia('(display-mode: standalone), (display-mode: window-controls-overlay), (display-mode: minimal-ui), (display-mode: fullscreen)');
+/** Installed as an app (home screen / "Install"): it has its own window, so the in-app tabs and title bar make sense there. */
+export const isPWA = () => isWeb() && (mqPwa.matches || navigator.standalone === true);
+/** A plain browser tab: the browser already has tabs, a Back button and an address bar. */
+export const isBrowserTab = () => isWeb() && !isPWA();
 export const isPhone = () => mqPhone.matches || !!panes;
 export const isTouch = () => mqTouch.matches || isAndroid();
 export const isLandscape = () => (panes ? panes[0].w > panes[0].h : innerWidth > innerHeight); // on a dual-screen device: the main screen
@@ -67,12 +76,15 @@ function apply() {
   root.classList.toggle('short', innerHeight <= 480 || (dual && Math.min(panes[0].h, panes[1].h) <= 480));
   root.classList.toggle('touch', isTouch());
   root.classList.toggle('android', isAndroid());
+  root.classList.toggle('web', isWeb());
+  root.classList.toggle('pwa', isPWA());
   root.classList.toggle('landscape', isLandscape());
   ['1', '2'].forEach((n, i) => ['x', 'y', 'w', 'h'].forEach((k) => (panes ? root.style.setProperty(`--p${n}-${k}`, panes[i][k] + 'px') : root.style.removeProperty(`--p${n}-${k}`))));
   listeners.forEach((fn) => fn());
 }
 mqPhone.addEventListener?.('change', apply);
 mqTouch.addEventListener?.('change', apply);
+mqPwa.addEventListener?.('change', apply);
 addEventListener('resize', apply);
 addEventListener('orientationchange', apply);
 window.__layout = apply; // the Android shell calls this when the window or hinge changes
