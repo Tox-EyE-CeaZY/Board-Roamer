@@ -58,3 +58,19 @@ Only https image addresses are used. Sessions from before 3.7.1 pick the new fie
 - The adult flag is stored but nothing is gated on it yet (Falvion already refuses under-18 accounts for this app).
 - No sync of library or taste data through the account yet; this is identity only (the intended next step: sync user data across devices while everything stays stored locally).
 - Local test: `FALVION_CLIENT_SECRET=... BR_SESSION_SECRET=... FALVION_URL=http://localhost:9000 node dev-server.mjs` against a local Falvion.
+
+## Settings sync through the account (3.8.0)
+Theme and the rest of the synced settings follow the Falvion account on every device (web, desktop, Android); everything also stays stored locally.
+- One rule everywhere: `ui/js/settingsmerge.js` (pure, no imports): newest change per setting wins, so two devices changing different settings both keep
+  their change; used by the phone/computer sync (`syncmerge.js`), `cloudsync.js` and the server. Which settings travel = `SYNC_KEYS` in store.js (the same
+  list as the LAN sync; logins, layout size, notifications and other per-device things never leave the device). `settingsDoc()` / `applySettings()` in
+  store.js are the snapshot / apply for just this part.
+- Client `ui/js/cloudsync.js`: POST `/auth/sync {doc:{settings,settingsT}}` through `accountCall()` (falvion.js: cookie on web, Bearer on native); the answer is
+  the merged doc, merged again locally and applied. Runs after sign-in, at start, ~6 s after a setting changes, on return to the app, every 5 min.
+  Setting `cloudSync` (per device, default on) + status line in Settings > Falvion account.
+- Server `web/functions/auth/sync.js`: merges with the stored copy (`settings:<falvion id>` in KV `BR_SYNC`), keeps only plain keys/size limits, clamps
+  timestamps to now+5 min (a wrong clock can't win forever), also keeps the Falvion session fresh. Without the KV binding it answers `sync:false` and the app says
+  "Not set up on this site yet".
+- **Setup (Cloudflare, once):** create a KV namespace and bind it as `BR_SYNC` on the Pages project `board-roamer-app` (Production and Preview).
+- Clock skew between devices can make an older change win by the skew; acceptable, same as the LAN sync.
+- Test: mock Falvion + dev-server (two clients merge per setting) and Playwright with two signed-in browsers (theme + blacklist from A, hue from D, nothing lost).

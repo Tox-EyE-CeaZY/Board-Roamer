@@ -129,6 +129,25 @@ async function nativeSignOut() {
   toast('Signed out of Board Roamer. You are still signed in to Falvion.', { ms: 4200 });
 }
 
+/** POST to the account's server as the signed-in person (web: the cookie; desktop/Android: the Bearer token, replaced when the server
+ *  hands back a fresh one). Resolves {status, d}; a 401 means this sign-in is gone, so the saved state is refreshed. Used by cloudsync.js. */
+export async function accountCall(path, body) {
+  let res;
+  if (falvionNative()) {
+    const token = ls.get(K_TOK);
+    if (!token) return { status: 401, d: { signed_in: false } };
+    res = await broker(path, { token, body });
+    if (res.d && res.d.token) ls.set(K_TOK, res.d.token);
+  } else {
+    const r = await fetch(path, { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    let d = {};
+    try { d = await r.json(); } catch { /* empty */ }
+    res = { status: r.status, ok: r.ok, d };
+  }
+  if (res.status === 401 || (res.d && res.d.ended)) refreshFalvion().catch(() => {});
+  return res;
+}
+
 /** What the browser brought back ({state, ticket, error}), or {}. Desktop: the app's local server; Android: the shell. */
 async function returned() {
   try {

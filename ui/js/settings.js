@@ -16,6 +16,7 @@ import { isPhone, isTouch, isAndroid, native, isWeb, isBrowserTab } from './plat
 import { isNative } from './titlebar.js';
 import { THEME_GROUPS } from './themes.js';
 import { falvionState, onFalvion, refreshFalvion, falvionCard, signIn as falvionSignIn, signOut as falvionSignOut, autoSignIn, setAutoSignIn, falvionNative } from './falvion.js';
+import { cloudStatus, onCloud, syncCloud } from './cloudsync.js';
 
 let panel = null;
 
@@ -357,6 +358,13 @@ export function openSettings(section) {
 
   /* --- Falvion account: optional sign-in on the web, desktop and Android, see falvion.js */
   const falvBox = h('div', { class: 'st-falvion' });
+  const cloudText = h('small', {});
+  const paintCloudText = () => {
+    const c = cloudStatus();
+    cloudText.textContent = S('cloudSync') === false ? 'Off: this device keeps its own settings.'
+      : c.phase === 'syncing' ? 'Syncing…' : c.phase === 'error' || c.phase === 'unavailable' ? c.msg
+      : c.last ? 'Up to date · ' + new Date(c.last).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : 'Your theme and settings follow you to your other devices.';
+  };
   const paintFalv = () => {
     const { configured, user } = falvionState();
     if (!configured) { falvBox.replaceChildren(h('div', { class: 'st-note' }, 'Signing in with Falvion isn’t set up yet. Everything works without it.')); return; }
@@ -369,15 +377,20 @@ export function openSettings(section) {
         ...(autoRow ? [autoRow] : []));
       return;
     }
+    const cloud = h('button', { class: 'tgl' + (S('cloudSync') !== false ? ' on' : ''), role: 'switch', onclick: () => { setS('cloudSync', S('cloudSync') === false); cloud.classList.toggle('on', S('cloudSync') !== false); paintCloudText(); if (S('cloudSync') !== false) syncCloud(); } }, h('i'));
+    const cloudRow = h('div', { class: 'st-row' }, h('div', {}, h('b', {}, 'Keep my settings in step'), cloudText), cloud);
+    paintCloudText();
     falvBox.replaceChildren(
       falvionCard(user),
+      cloudRow,
+      h('div', { class: 'st-note' }, 'Your theme, accent, viewer and reader choices, blacklist and starred tags follow your account to every device you sign in on, and everything is still stored on each device. Changes from two devices are merged setting by setting, so neither overwrites the other. Logins, layout size and notification choices stay on each device.'),
       h('div', { class: 'row-btns' },
         user.profile_url ? h('button', { class: 'btn', onclick: () => openExternal(user.profile_url) }, 'Open on Falvion') : null,
         h('button', { class: 'btn', onclick: async () => { await falvionSignOut(); } }, 'Sign out')),
       ...(autoRow ? [autoRow] : []),
       h('div', { class: 'st-note' }, 'Signing out here keeps you signed in to Falvion. To remove Board Roamer’s access completely, use Falvion’s Settings > Account > Connected apps.'));
   };
-  { paintFalv(); offFalv = onFalvion(paintFalv); refreshFalvion(); }
+  { paintFalv(); const a = onFalvion(paintFalv), b = onCloud(paintCloudText); offFalv = () => { a(); b(); }; refreshFalvion(); }
 
   /* --- starred */
   const starBox = h('div', { class: 'star-list' });
