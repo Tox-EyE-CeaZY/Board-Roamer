@@ -242,11 +242,14 @@ export function falvionAvatar(user, size = 44) {
 
 /** The Falvion profile card: banner, picture, name, @username and pronouns, in their accent colour. */
 export function falvionCard(user) {
-  const tc = accent(user);
+  // A copy saved before the profile details were known (no banner field at all) is still loading: a plain neutral card, not a
+  // finished-looking one in the wrong colours.
+  const loading = !('banner_url' in user);
+  const tc = loading ? '' : accent(user);
   const banner = safeUrl(user.banner_url);
-  const bg = banner ? `url("${banner}") center/cover no-repeat` : `linear-gradient(135deg, ${tc || 'var(--accent)'} 0%, transparent 120%)`;
+  const bg = loading ? 'var(--line)' : banner ? `url("${banner}") center/cover no-repeat` : `linear-gradient(135deg, ${tc || 'var(--accent)'} 0%, transparent 120%)`;
   return h('div', { class: 'falv-card', style: `border:1px solid ${tc || 'var(--line)'};border-radius:12px;overflow:hidden;margin:10px 0 14px;background:var(--bg2, rgba(255,255,255,.03))` },
-    h('div', { style: `height:120px;background:${bg};opacity:${banner ? 1 : 0.55}` }),
+    h('div', { style: `height:120px;background:${bg};opacity:${loading ? 0.25 : banner ? 1 : 0.55}` }),
     h('div', { style: 'display:flex;align-items:flex-start;gap:14px;padding:0 16px 14px;margin-top:-38px' },
       falvionAvatar(user, 76),
       h('div', { style: 'display:flex;flex-direction:column;min-width:0;padding-top:44px' },

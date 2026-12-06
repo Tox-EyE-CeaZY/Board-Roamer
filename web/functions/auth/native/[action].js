@@ -6,7 +6,7 @@
 //   POST logout   Bearer token -> revokes this sign-in at Falvion.
 //   GET  status   {configured}
 // No cookies here, so any origin may call them (see `cors`). The token is sealed with its own purpose, so a web cookie is no use as one.
-import { config, open, seal, redirect, sameText, sha256b64url, falvionPost, checkSession, json, cors, bearer, nativeTarget, isChallenge, isNativeState, nativeBack, NATIVE_DAYS } from '../../../lib/falvion.js';
+import { config, publicUser, open, seal, redirect, sameText, sha256b64url, falvionPost, checkSession, json, cors, bearer, nativeTarget, isChallenge, isNativeState, nativeBack, NATIVE_DAYS } from '../../../lib/falvion.js';
 import { startFlow } from '../falvion/login.js';
 
 const reply = (obj, status = 200) => json(obj, status, cors);
@@ -35,7 +35,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
     const t = b && typeof b.ticket === 'string' ? await open(cfg.sessionSecret, 'ticket', b.ticket) : null;
     if (!t || typeof b.verifier !== 'string' || b.verifier.length < 43 || b.verifier.length > 128 || !sameText(await sha256b64url(b.verifier), t.c)) return reply({ error: 'expired' }, 400);
     const sess = slide(t.sess);
-    return reply({ token: await seal(cfg.sessionSecret, 'native', sess), user: { id: sess.sub, username: sess.u, display_name: sess.d, avatar_url: sess.a, profile_url: sess.p, adult: !!sess.adult } });
+    return reply({ token: await seal(cfg.sessionSecret, 'native', sess), user: publicUser(sess) });
   }
 
   if (action === 'me' || action === 'logout') {
