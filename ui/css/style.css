@@ -1164,7 +1164,7 @@ span.dt-spoiler { color: inherit; } div.dt-spoiler { margin: 0 0 .7em; padding: 
 .dlg-text { margin: 0; color: var(--dim); }
 .dlg-actions { display: flex; justify-content: flex-end; gap: 8px; }
 
-#toasts { position: fixed; z-index: 700; left: 50%; bottom: 26px; translate: -50% 0; display: grid; gap: 8px; justify-items: center; pointer-events: none; }
+#toasts { position: fixed; z-index: 700; left: 50%; bottom: calc(26px + env(safe-area-inset-bottom, 0px)); translate: -50% 0; display: grid; gap: 8px; justify-items: center; pointer-events: none; }
 .toast { pointer-events: auto; display: flex; align-items: center; gap: 14px; padding: 10px 16px 10px 14px; background: var(--bg3); border-left: 4px solid var(--accent); font: 500 12.5px var(--f-mono); color: var(--ink);
   box-shadow: 0 14px 40px oklch(0 0 0 / .4); opacity: 0; transform: translateY(14px) scale(.96); transition: opacity .25s, transform .3s var(--spring); }
 .toast.in { opacity: 1; transform: none; }
@@ -1317,6 +1317,14 @@ html.wco #titlebar { left: env(titlebar-area-x, 0px); right: auto; width: env(ti
 html.wco #titlebar .tb-tabs, html.wco #titlebar button, html.wco #titlebar .tab-i { app-region: no-drag; -webkit-app-region: no-drag; }
 html.wco .tabs-in-bar .tb-tabs .tabstrip { height: env(titlebar-area-height, 36px); }
 html.fullscreen { --tb: 0px; }
+/* Installed web app on a tablet: the black-translucent status bar is drawn over the page, so the page starts below it.
+   Phones use their own --safe-t shell (mobile.css); windows controls overlay (html.wco) already sets its own --tb. */
+html.pwa:not(.phone):not(.wco):not(.native) { --tb: env(safe-area-inset-top, 0px); }
+html.pwa:not(.phone) #app { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); box-sizing: border-box; }
+/* iPad in a window (not full screen): the red/yellow/green buttons sit over the top-left, so the rail starts lower.
+   platform.js sets html.winctl only when the system reserved no safe area for them itself. */
+html.winctl { --wc: 40px; }
+html.winctl .rail { padding-top: calc(14px + var(--wc)); }
 #titlebar { position: fixed; z-index: 950; left: 0; right: 0; top: 0; height: 36px; display: flex; align-items: stretch; justify-content: space-between;
   background: var(--bg); border-bottom: 1px solid var(--line); user-select: none; }
 html.fullscreen #titlebar { display: none; }
@@ -1996,7 +2004,7 @@ html.phone .walkbar .wb-back { flex: 0 0 52px; }
 .fa-fl-thumbs.empty { align-items: center; justify-content: center; background: var(--bg3, rgba(255,255,255,.04)); }
 .fa-fl-thumbs.empty::before { content: attr(data-i); font: 700 26px var(--f-head, inherit); color: var(--dim); opacity: .6; }
 .fa-fl-thumbs img { flex: 1 1 0; min-width: 0; object-fit: cover; height: 100%; }
-.fa-banner { position: fixed; left: 50%; bottom: 74px; transform: translateX(-50%); z-index: 90; display: flex; align-items: center; gap: 10px; padding: 10px 16px; background: var(--bg3); color: var(--ink); border: 1px solid var(--accent); border-left-width: 4px; font: 500 12.5px var(--f-mono); cursor: pointer; box-shadow: 0 6px 24px #0006; }
+.fa-banner { position: fixed; left: 50%; bottom: calc(74px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 90; display: flex; align-items: center; gap: 10px; padding: 10px 16px; background: var(--bg3); color: var(--ink); border: 1px solid var(--accent); border-left-width: 4px; font: 500 12.5px var(--f-mono); cursor: pointer; box-shadow: 0 6px 24px #0006; }
 .fa-banner[hidden] { display: none; }
 .fa-banner b { color: var(--accent); }
 .fa-banner.fam-need { z-index: 760; border-left-color: var(--hot); animation: pop-in .18s var(--spring, ease) both; }
