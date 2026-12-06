@@ -32,7 +32,24 @@ Optional: `FALVION_URL` (default https://rp.falvion.net), `FALVION_CLIENT_ID` (d
 origin; the registered return address is `<that>/auth/falvion/callback`). Missing secrets = feature off, button hidden.
 Preview deployments (*.pages.dev) are not registered at Falvion, so sign-in only works on the real address.
 
+## Native apps (desktop Windows/macOS/Linux and Android, 3.8.0)
+They can't keep a client secret, so they sign in **through the web app's server**; nothing new to register at Falvion (same client id, same
+callback `https://board.roamerapp.falvion.net/auth/falvion/callback`, and the same two Cloudflare secrets).
+- Server: `web/functions/auth/native/[action].js` (start, exchange, me, logout, status), `startFlow` shared with the web login, `checkSession`
+  shared with `/auth/me`, helpers at the bottom of `web/lib/falvion.js`. No cookies; CORS is open (`*`) because auth is a bearer token.
+- Flow: tapping Sign in (Settings > Falvion account) makes a PKCE verifier + state in the page, opens the system browser at
+  `/auth/native/start?c=<challenge>&s=<state>&to=<return>` and shows an in-app dialog (Cancel / Open the browser again). The server runs the
+  normal Falvion flow; the callback (flow cookie carries `nc/ns/nt`) redirects to the app with `?ticket=&state=` (or `?error=&state=`). The ticket
+  is sealed, valid 120 s, bound to the challenge; the page POSTs `/auth/native/exchange {ticket, verifier}` and gets a sealed token (purpose
+  `native`, 90 days sliding, holds the rotating Falvion refresh token). The page keeps it in localStorage `br1:falvionTok` and calls
+  `/auth/native/me` at start and when Settings opens (server re-checks with Falvion every 10 min and hands back a replacement `token`).
+- Return targets (allowlist in `nativeTarget`): desktop `http://127.0.0.1:<port>/falvion/return` (`src/falvion.rs` keeps it for 5 min, the page
+  polls `/falvion/pending`, only same-origin pages); Android `boardroamer://auth` (manifest intent filter on MainActivity, `falvionReturn` in
+  MainActivity, `Bridge.falvionPending()`; the server answers that target with a page + button because some phone browsers refuse redirects into apps).
+- No silent/automatic sign-in on native (a browser trip must be tapped). Sign out revokes at Falvion and drops the token.
+- Test: against a mock Falvion with dev-server.mjs (start, wrong verifier, exchange, logout/revoke all pass). Not tried on a real Windows/Android build yet.
+
 ## Not done
 - The adult flag is stored but nothing is gated on it yet (Falvion already refuses under-18 accounts for this app).
-- No sync of library or taste data through the account yet; this is identity only.
+- No sync of library or taste data through the account yet; this is identity only (the intended next step: sync user data across devices while everything stays stored locally).
 - Local test: `FALVION_CLIENT_SECRET=... BR_SESSION_SECRET=... FALVION_URL=http://localhost:9000 node dev-server.mjs` against a local Falvion.

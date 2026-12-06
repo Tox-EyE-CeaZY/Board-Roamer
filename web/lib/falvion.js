@@ -136,3 +136,58 @@ export function sessionFrom(user, refreshToken, old = null) {
 }
 
 export const publicUser = (s) => ({ id: s.sub, username: s.u, display_name: s.d, avatar_url: s.a, profile_url: s.p, adult: !!s.adult });
+
+/* ------------------------------------------------------------------ shared by the web cookie session and the native apps' token */
+
+/** Check a session with Falvion at most every RECHECK_MS (refresh token rotates). kind: ok (nothing to store, or `session` is the new one),
+ *  stale (Falvion busy: keep going), ended (disconnected, banned, signed out everywhere). */
+export async function checkSession(cfg, s) {
+  if (Date.now() - (s.chk || 0) < RECHECK_MS) return { kind: 'ok', user: publicUser(s), session: null };
+  let r;
+  try { r = await falvionPost(cfg, '/api/oauth2/token', { grant_type: 'refresh_token', refresh_token: s.rt }); } catch { r = null; }
+  if (!r || r.status >= 500 || r.status === 429) return { kind: 'stale', user: publicUser(s), session: null };
+  if (!r.ok) {
+    if (r.data && r.data.reason === 'rotated_recently') return { kind: 'ok', user: publicUser(s), session: null }; // another tab refreshed
+    return { kind: 'ended', user: null, session: null };
+  }
+  let user = null;
+  try { user = await falvionUser(cfg, r.data.access_token); } catch { /* keep the old details */ }
+  const next = sessionFrom(user || { sub: s.sub, username: s.u, display_name: s.d, avatar_url: s.a, profile_url: s.p, adult: s.adult }, r.data.refresh_token, s);
+  return { kind: 'ok', user: publicUser(next), session: next };
+}
+
+/* ------------------------------------------------------------------ native apps (desktop and Android) */
+// They can't hold the client secret, so they sign in through this server: the system browser goes through the same Falvion flow and
+// comes back to the app with a short-lived ticket that only the app's own PKCE verifier can redeem for a long-lived token.
+export const TICKET_SECONDS = 120;
+export const NATIVE_DAYS = 90;
+
+/** Where a native sign-in may return to: the desktop app's own loopback page, or the Android app's link. */
+export function nativeTarget(raw) {
+  const s = String(raw || '');
+  return /^http:\/\/127\.0\.0\.1:\d{2,5}\/falvion\/return$/.test(s) || s === 'boardroamer://auth' ? s : '';
+}
+export const isChallenge = (s) => /^[A-Za-z0-9_-]{43}$/.test(String(s || ''));
+export const isNativeState = (s) => /^[A-Za-z0-9_-]{16,64}$/.test(String(s || ''));
+
+/** Back to the app. The desktop app's loopback page takes a plain redirect; a boardroamer:// link gets a page with a button, because
+ *  some phone browsers refuse to follow a redirect into an app unless the person taps. */
+export function nativeBack(target, state, params) {
+  const to = `${target}?${new URLSearchParams({ ...params, state })}`;
+  if (!target.startsWith('boardroamer:')) return redirect(to);
+  const ok = !!params.ticket;
+  const esc = to.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+  const html = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="refresh" content="0;url=${esc}"><title>Board Roamer</title>
+<body style="font:16px system-ui;background:#0a1113;color:#e8f0ee;display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0;text-align:center"><div style="padding:24px"><p>${ok ? 'Signed in. Going back to Board Roamer…' : 'Going back to Board Roamer…'}</p><p><a href="${esc}" style="display:inline-block;padding:12px 22px;border-radius:10px;background:#b1ef4a;color:#000;font-weight:700;text-decoration:none">Open Board Roamer</a></p></div></body>`;
+  return new Response(html, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8', ...noStore } });
+}
+
+// The native apps use a bearer token, never cookies, so any origin (the desktop's 127.0.0.1, Android's appassets host) may call these.
+export const cors = {
+  'access-control-allow-origin': '*',
+  'access-control-allow-headers': 'authorization, content-type',
+  'access-control-allow-methods': 'GET, POST, OPTIONS',
+  'access-control-max-age': '86400',
+};
+
+export const bearer = (request) => (/^Bearer ([A-Za-z0-9_-]{20,3900})$/.exec(request.headers.get('authorization') || '') || [])[1] || null;

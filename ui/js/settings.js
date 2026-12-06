@@ -15,7 +15,7 @@ import { checkForUpdate, installUpdate, onUpdate, appInfo, fetchReleases } from 
 import { isPhone, isTouch, isAndroid, native, isWeb, isBrowserTab } from './platform.js';
 import { isNative } from './titlebar.js';
 import { THEME_GROUPS } from './themes.js';
-import { falvionState, onFalvion, refreshFalvion, signIn as falvionSignIn, signOut as falvionSignOut, autoSignIn, setAutoSignIn } from './falvion.js';
+import { falvionState, onFalvion, refreshFalvion, signIn as falvionSignIn, signOut as falvionSignOut, autoSignIn, setAutoSignIn, falvionNative } from './falvion.js';
 
 let panel = null;
 
@@ -355,18 +355,18 @@ export function openSettings(section) {
   });
   appInfo().then(() => checkForUpdate().catch(() => {}));
 
-  /* --- Falvion account (web only): optional sign-in, see falvion.js */
+  /* --- Falvion account: optional sign-in on the web, desktop and Android, see falvion.js */
   const falvBox = h('div', { class: 'st-falvion' });
   const paintFalv = () => {
     const { configured, user } = falvionState();
-    if (!configured) { falvBox.replaceChildren(h('div', { class: 'st-note' }, 'Signing in with Falvion isn’t set up on this site yet. Everything works without it.')); return; }
+    if (!configured) { falvBox.replaceChildren(h('div', { class: 'st-note' }, 'Signing in with Falvion isn’t set up yet. Everything works without it.')); return; }
     const auto = h('button', { class: 'tgl' + (autoSignIn() ? ' on' : ''), role: 'switch', onclick: () => { setAutoSignIn(!autoSignIn()); auto.classList.toggle('on', autoSignIn()); } }, h('i'));
-    const autoRow = h('div', { class: 'st-row' }, h('div', {}, h('b', {}, 'Sign me in automatically'), h('small', {}, 'When you are already signed in to Falvion in this browser, Board Roamer signs you in by itself')), auto);
+    const autoRow = falvionNative() ? null : h('div', { class: 'st-row' }, h('div', {}, h('b', {}, 'Sign me in automatically'), h('small', {}, 'When you are already signed in to Falvion in this browser, Board Roamer signs you in by itself')), auto);
     if (!user) {
       falvBox.replaceChildren(
         h('div', { class: 'st-note' }, 'Optional. Board Roamer works the same without an account. Signing in only tells Board Roamer your Falvion username, display name, picture and whether your account is 18+. Nothing you browse here is sent to Falvion.'),
         h('div', { class: 'row-btns' }, h('button', { class: 'btn primary', onclick: falvionSignIn }, 'Sign in with Falvion')),
-        autoRow);
+        ...(autoRow ? [autoRow] : []));
       return;
     }
     const pic = user.avatar_url ? h('img', { src: user.avatar_url, alt: '', referrerpolicy: 'no-referrer', style: 'width:44px;height:44px;border-radius:50%;object-fit:cover;flex:none' })
@@ -376,10 +376,10 @@ export function openSettings(section) {
       h('div', { class: 'row-btns' },
         user.profile_url ? h('button', { class: 'btn', onclick: () => openExternal(user.profile_url) }, 'Falvion profile') : null,
         h('button', { class: 'btn', onclick: async () => { await falvionSignOut(); } }, 'Sign out')),
-      autoRow,
+      ...(autoRow ? [autoRow] : []),
       h('div', { class: 'st-note' }, 'Signing out here keeps you signed in to Falvion. To remove Board Roamer’s access completely, use Falvion’s Settings > Account > Connected apps.'));
   };
-  if (isWeb()) { paintFalv(); offFalv = onFalvion(paintFalv); refreshFalvion(); }
+  { paintFalv(); offFalv = onFalvion(paintFalv); refreshFalvion(); }
 
   /* --- starred */
   const starBox = h('div', { class: 'star-list' });
@@ -400,7 +400,7 @@ export function openSettings(section) {
     h('div', { class: 'theme-row' }, list.map(([id, name, mode, bg, hue]) => h('button', { class: 'theme-card' + (S('theme') === id ? ' on' : ''), title: name, style: `--tb:${bg};--ta:oklch(${mode === 'dark' ? '.86 .2' : '.58 .21'} ${hue})`, onclick: () => { setS('theme', id); setS('hue', hue); themeRow.querySelectorAll('.theme-card').forEach((c) => c.classList.toggle('on', c.title === name)); } }, h('i'), h('span', {}, name)))))));
 
   body.append(
-    isWeb() ? sec('account', 'Falvion account', falvBox) : null,
+    sec('account', 'Falvion account', falvBox),
     sec('source', 'Source', provBox, credBox,
       h('div', { class: 'st-row col' }, h('div', { class: 'st-line' }, h('b', {}, 'User-Agent'), h('small', {}, 'e621 asks for a descriptive one')),
         h('input', { class: 'input', value: S('ua'), placeholder: 'BoardRoamer/0.1 (by yourname on e621)', spellcheck: 'false', oninput: (e) => setS('ua', e.target.value.trim()) }))),

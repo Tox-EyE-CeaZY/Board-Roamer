@@ -11,6 +11,7 @@ import * as falvionLogin from './functions/auth/falvion/login.js';
 import * as falvionCallback from './functions/auth/falvion/callback.js';
 import * as authMe from './functions/auth/me.js';
 import * as authLogout from './functions/auth/logout.js';
+import * as authNative from './functions/auth/native/[action].js';
 
 const dist = join(dirname(fileURLToPath(import.meta.url)), 'dist');
 const port = Number(process.argv[2]) || 8788;
@@ -22,11 +23,13 @@ const handlerFor = (mod, method) => mod.onRequest || mod['onRequest' + method.ch
 createServer(async (req, res) => {
   try {
     const url = new URL(req.url, `http://localhost:${port}`);
-    if (fns[url.pathname]) {
+    const nat = /^\/auth\/native\/([a-z]+)$/.exec(url.pathname);
+    const mod = fns[url.pathname] || (nat && authNative);
+    if (mod) {
       const chunks = []; for await (const c of req) chunks.push(c);
-      const fn = handlerFor(fns[url.pathname], req.method);
+      const fn = handlerFor(mod, req.method);
       if (!fn) { res.writeHead(405); return res.end(); }
-      const r = await fn({ env, request: new Request(url, { method: req.method, headers: req.headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks) }) });
+      const r = await fn({ env, params: { action: nat && nat[1] }, request: new Request(url, { method: req.method, headers: req.headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks) }) });
       const hs = {};
       for (const [k, v] of r.headers) if (k !== 'set-cookie') hs[k] = v;
       const sc = r.headers.getSetCookie ? r.headers.getSetCookie() : [];

@@ -35,6 +35,13 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Coming back from signing in with Falvion in the browser: boardroamer://auth?ticket=..&state=.. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="boardroamer" android:host="auth" />
+            </intent-filter>
             <!-- "Share" a link to the app from a browser -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
