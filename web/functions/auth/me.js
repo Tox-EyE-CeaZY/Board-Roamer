@@ -17,7 +17,7 @@ export async function onRequestGet({ request, env }) {
   }
   let user = null;
   try { user = await falvionUser(cfg, r.data.access_token); } catch { /* keep the old details */ }
-  const next = sessionFrom(user || { sub: s.sub, username: s.u, display_name: s.d, avatar_url: s.a, profile_url: s.p, adult: s.adult }, r.data.refresh_token, s);
+  const next = sessionFrom(user || { sub: s.sub, username: s.u, display_name: s.d, avatar_url: s.a, profile_url: s.p, adult: s.adult, banner_url: s.b, pronouns: s.pr, theme_color: s.tc }, r.data.refresh_token, s);
   const left = Math.max(60, next.exp - Math.floor(Date.now() / 1000));
   const sealed = await seal(cfg.sessionSecret, 'session', next);
   return json({ configured: true, signed_in: true, user: publicUser(next) }, 200, { 'set-cookie': cookie(SESSION_COOKIE, sealed, Math.min(left, SESSION_DAYS * 86400)) });

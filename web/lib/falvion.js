@@ -131,8 +131,11 @@ export function sessionFrom(user, refreshToken, old = null) {
   return {
     sub: String(user.sub), u: String(user.username || ''), d: String(user.display_name || user.username || ''),
     a: user.avatar_url || null, p: user.profile_url || null, adult: user.adult === true,
+    b: user.banner_url || null, pr: user.pronouns ? String(user.pronouns).slice(0, 60) : null,
+    tc: /^#[0-9a-fA-F]{6}$/.test(user.theme_color || '') ? user.theme_color : null,
     rt: refreshToken, chk: Date.now(), iat: old ? old.iat : now, exp: old ? old.exp : now + SESSION_DAYS * 86400,
   };
 }
 
-export const publicUser = (s) => ({ id: s.sub, username: s.u, display_name: s.d, avatar_url: s.a, profile_url: s.p, adult: !!s.adult });
+export const publicUser = (s) => ({ id: s.sub, username: s.u, display_name: s.d, avatar_url: s.a, profile_url: s.p, adult: !!s.adult,
+  banner_url: s.b || null, pronouns: s.pr || null, theme_color: s.tc || null });

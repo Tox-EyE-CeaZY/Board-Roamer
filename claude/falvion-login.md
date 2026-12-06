@@ -14,7 +14,7 @@ OAuth 2.0 authorization code + PKCE (S256) + state + nonce against Falvion (`/ap
 - login: random state/nonce/verifier sealed (AES-GCM, key from `BR_SESSION_SECRET`) into `__Host-br_oauth` (10 min), then to Falvion.
 - callback: state must match (constant time), `iss` must be Falvion, code swapped on the server with the client secret, nonce checked,
   userinfo read. Session cookie `__Host-br_session` (httpOnly, Secure, Lax, 30 days, encrypted): Falvion id, username, display name,
-  avatar, profile link, adult flag, refresh token. Back to `/?falvion=<result>#<route>`; results: ok, ok_silent, silent_no, denied,
+  avatar, banner, pronouns, accent colour, profile link, adult flag, refresh token. Back to `/?falvion=<result>#<route>`; results: ok, ok_silent, silent_no, denied,
   adults_only, error, expired, not_configured.
 - `/auth/me`: every 10 minutes refreshes with Falvion (rotating refresh token). Revoked/disconnected -> cookie cleared, `ended: true`.
   `reason: rotated_recently` (two tabs raced) keeps the session. Falvion down -> keeps the cached profile.
@@ -31,6 +31,11 @@ paints once this browser has seen `br1:falvionConf=1`; the very first time, falv
 Optional: `FALVION_URL` (default https://rp.falvion.net), `FALVION_CLIENT_ID` (default board-roamer), `BR_PUBLIC_URL` (default the request's
 origin; the registered return address is `<that>/auth/falvion/callback`). Missing secrets = feature off, button hidden.
 Preview deployments (*.pages.dev) are not registered at Falvion, so sign-in only works on the real address.
+
+## Profile card (3.7.1)
+`falvionCard()` / `falvionAvatar()` in falvion.js: banner (or a gradient in their accent colour), picture ringed in the accent colour,
+name, @username and pronouns, in Settings > Falvion account. A small picture sits in the rail above Settings when signed in (opens that page).
+Only https image addresses are used. Sessions from before 3.7.1 pick the new fields up at their next 10-minute re-check.
 
 ## Not done
 - The adult flag is stored but nothing is gated on it yet (Falvion already refuses under-18 accounts for this app).
