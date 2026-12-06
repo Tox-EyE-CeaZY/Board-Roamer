@@ -15,7 +15,7 @@ import { checkForUpdate, installUpdate, onUpdate, appInfo, fetchReleases } from 
 import { isPhone, isTouch, isAndroid, native, isWeb, isBrowserTab } from './platform.js';
 import { isNative } from './titlebar.js';
 import { THEME_GROUPS } from './themes.js';
-import { falvionState, onFalvion, refreshFalvion, signIn as falvionSignIn, signOut as falvionSignOut, autoSignIn, setAutoSignIn, falvionNative } from './falvion.js';
+import { falvionState, onFalvion, refreshFalvion, falvionCard, signIn as falvionSignIn, signOut as falvionSignOut, autoSignIn, setAutoSignIn, falvionNative } from './falvion.js';
 
 let panel = null;
 
@@ -369,12 +369,10 @@ export function openSettings(section) {
         ...(autoRow ? [autoRow] : []));
       return;
     }
-    const pic = user.avatar_url ? h('img', { src: user.avatar_url, alt: '', referrerpolicy: 'no-referrer', style: 'width:44px;height:44px;border-radius:50%;object-fit:cover;flex:none' })
-      : h('span', { style: 'width:44px;height:44px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:700;background:var(--acc,#b1ef4a);color:#000;flex:none' }, (user.display_name || '?').slice(0, 1).toUpperCase());
     falvBox.replaceChildren(
-      h('div', { class: 'st-falv-who', style: 'display:flex;align-items:center;gap:12px;padding:12px 0' }, pic, h('div', { style: 'display:flex;flex-direction:column;min-width:0' }, h('b', {}, user.display_name), h('small', {}, '@' + user.username + ' on Falvion'))),
+      falvionCard(user),
       h('div', { class: 'row-btns' },
-        user.profile_url ? h('button', { class: 'btn', onclick: () => openExternal(user.profile_url) }, 'Falvion profile') : null,
+        user.profile_url ? h('button', { class: 'btn', onclick: () => openExternal(user.profile_url) }, 'Open on Falvion') : null,
         h('button', { class: 'btn', onclick: async () => { await falvionSignOut(); } }, 'Sign out')),
       ...(autoRow ? [autoRow] : []),
       h('div', { class: 'st-note' }, 'Signing out here keeps you signed in to Falvion. To remove Board Roamer’s access completely, use Falvion’s Settings > Account > Connected apps.'));

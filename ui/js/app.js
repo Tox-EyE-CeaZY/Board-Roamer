@@ -35,7 +35,7 @@ import { initTitlebar, isNative, windowCommand } from './titlebar.js';
 import { showMenu, bindContext, closeMenu, menuOpen } from './ctxmenu.js';
 import { isPhone, isTouch, isAndroid, isWeb, downloadsName, onLayout, native, onBack, haptic } from './platform.js';
 import { M, postMenu, tagMenu, faUserMenu, linkMenu } from './menus.js';
-import { startFalvion } from './falvion.js';
+import { startFalvion, falvionState, onFalvion, falvionAvatar } from './falvion.js';
 
 /* ================================================================== state */
 let prov = getProvider(S('provider'));
@@ -80,6 +80,16 @@ const fab = h('button', { class: 'fab', hidden: true, 'aria-label': 'Back to top
 const ptr = h('div', { class: 'ptr', 'aria-hidden': 'true', html: icon('refresh', 20) });
 document.body.append(appbar, tabbar, fab);
 
+// Web only: the signed-in Falvion account's picture above Settings; opens Settings > Falvion account.
+const falvMe = h('button', { class: 'ibtn falv-me', hidden: true, onclick: () => openSettings('account') });
+function paintFalvMe(st = falvionState()) {
+  const u = isWeb() ? st.user : null;
+  falvMe.hidden = !u;
+  if (!u) return;
+  falvMe.title = `${u.display_name} on Falvion`;
+  falvMe.replaceChildren(falvionAvatar(u, 28));
+}
+
 function buildRail() {
   rail.append(
     h('a', { class: 'brand', href: '#/', title: 'Board Roamer' },
@@ -92,6 +102,7 @@ function buildRail() {
     h('a', { class: 'fa-rail', href: '#/fa', 'data-view': 'fa', hidden: true, title: 'Fur Affinity: its own section, a separate source', html: icon('paw', 22) }), // beside the source dial: it is a source of its own, not a board
     dial,
     h('button', { class: 'ibtn', title: 'Cloak screen (`)', html: icon('cloak', 20), onclick: toggleCloak }),
+    falvMe,
     h('button', { class: 'ibtn', title: 'Settings (,)', html: icon('settings', 20), onclick: () => openSettings() }),
   );
 }
@@ -1720,6 +1731,7 @@ function boot() {
   startAutoSync();
   startAutoUpdateCheck((section) => openSettings(section));
   startWhatsNew((section) => openSettings(section));
+  paintFalvMe(); onFalvion(paintFalvMe);
   startFalvion(); // web only: messages from a Falvion sign-in, and the automatic sign-in
   applyRoute();
   history.replaceState({ n: 0, t: activeTabId() }, '');

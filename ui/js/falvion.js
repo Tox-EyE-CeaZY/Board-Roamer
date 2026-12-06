@@ -208,3 +208,29 @@ export async function startFalvion() {
   else if (MESSAGES[result]) toast(MESSAGES[result][0], { kind: MESSAGES[result][1], ms: 5200 });
   if (!state.user && !result && maySilent()) silentSignIn();
 }
+
+const safeUrl = (u) => (typeof u === 'string' && /^https:\/\/[^\s"'()]+$/.test(u) ? u : null);
+const accent = (u) => (/^#[0-9a-fA-F]{6}$/.test(u?.theme_color || '') ? u.theme_color : null);
+
+/** The person's picture: their avatar, or their first letter. */
+export function falvionAvatar(user, size = 44) {
+  const ring = accent(user) || 'var(--accent)';
+  const style = `width:${size}px;height:${size}px;border-radius:50%;flex:none;box-shadow:0 0 0 ${Math.max(2, size / 24)}px ${ring};object-fit:cover;background:var(--bg)`;
+  const src = safeUrl(user?.avatar_url);
+  if (src) return h('img', { src, alt: '', referrerpolicy: 'no-referrer', style, onerror: (e) => e.target.replaceWith(falvionAvatar({ ...user, avatar_url: null }, size)) });
+  return h('span', { style: style + `;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:${Math.round(size * 0.42)}px;color:${ring}` }, (user?.display_name || '?').slice(0, 1).toUpperCase());
+}
+
+/** The Falvion profile card: banner, picture, name, @username and pronouns, in their accent colour. */
+export function falvionCard(user) {
+  const tc = accent(user);
+  const banner = safeUrl(user.banner_url);
+  const bg = banner ? `url("${banner}") center/cover no-repeat` : `linear-gradient(135deg, ${tc || 'var(--accent)'} 0%, transparent 120%)`;
+  return h('div', { class: 'falv-card', style: `border:1px solid ${tc || 'var(--line)'};border-radius:12px;overflow:hidden;margin:10px 0 14px;background:var(--bg2, rgba(255,255,255,.03))` },
+    h('div', { style: `height:120px;background:${bg};opacity:${banner ? 1 : 0.55}` }),
+    h('div', { style: 'display:flex;align-items:flex-start;gap:14px;padding:0 16px 14px;margin-top:-38px' },
+      falvionAvatar(user, 76),
+      h('div', { style: 'display:flex;flex-direction:column;min-width:0;padding-top:44px' },
+        h('b', { style: `font-size:19px;line-height:1.2;${tc ? 'color:' + tc : ''};overflow:hidden;text-overflow:ellipsis` }, user.display_name || user.username),
+        h('small', { style: 'opacity:.75' }, '@' + user.username + (user.pronouns ? ' · ' + user.pronouns : '')))));
+}
