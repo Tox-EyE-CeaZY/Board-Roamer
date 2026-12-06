@@ -25,7 +25,7 @@ import { renderFollows, refreshAll, follow } from './follows.js';
 import { renderPoolView, renderPools, poolInfo, loadPool, poolKey, dtext as poolText } from './pools.js';
 import { openSettings, closeSettings, showHelp } from './settings.js';
 import { startAutoSync } from './sync.js';
-import { setupTabs, tabsButton, tabsEnabled, bootHash, noteRoute as tabNoteRoute, setTitle as setTabTitle, open as openTab, focusMain, mainActive, activeTabId, canBackOut, backOut } from './tabs.js';
+import { setupTabs, tabsButton, tabsEnabled, newTabsOn, bootHash, noteRoute as tabNoteRoute, setTitle as setTabTitle, open as openTab, focusMain, mainActive, activeTabId, canBackOut, backOut } from './tabs.js';
 import { startAutoUpdateCheck, startWhatsNew } from './updates.js';
 import { toast, popover, closePopover, promptText, dialog } from './ui.js';
 import { pinPopover, quickPin } from './pins.js';
@@ -33,7 +33,7 @@ import { downloadMany, selBar, openExternal, savePost, interceptLinks } from './
 import * as actions from './actions.js';
 import { initTitlebar, isNative, windowCommand } from './titlebar.js';
 import { showMenu, bindContext, closeMenu, menuOpen } from './ctxmenu.js';
-import { isPhone, isTouch, isAndroid, onLayout, native, onBack, haptic } from './platform.js';
+import { isPhone, isTouch, isAndroid, isWeb, downloadsName, onLayout, native, onBack, haptic } from './platform.js';
 import { M, postMenu, tagMenu, faUserMenu, linkMenu } from './menus.js';
 
 /* ================================================================== state */
@@ -105,7 +105,7 @@ function paintPoolBadge() {
 
 /** The Local section only shows once it is turned on (Settings > Local). */
 function paintLocalNav() {
-  const onn = !!S('localOn');
+  const onn = !!S('localOn') && !isWeb();
   const fa = !!S('faOn') && faSupported();
   document.querySelectorAll('[data-view="local"]').forEach((a) => (a.hidden = !onn));
   document.querySelectorAll('[data-view="fa"]').forEach((a) => (a.hidden = !fa));
@@ -317,7 +317,7 @@ function showView(name) {
 }
 
 const roamHashFor = (terms, filters, provId) => roamHash(terms || [], { ...defaultFilters(), ...(filters || {}) }, provId || prov.id);
-const viewCtx = () => ({ savePost: (p) => saveOne(p), share: (p) => M.share(p), cloak: () => toggleCloak(), openTab: (hash, title, thumb) => openTab(hash, { title, thumb }), tabsOn: tabsEnabled, roamHash: roamHashFor, go, refresh: applyRoute, runSmart, openViewer, runEntry, saveSmart: saveSmartFromEntry, provId: prov.id, readPool, openFollow, feedOf, openSettings, editSources: (b) => editSources(b, () => applyRoute()) });
+const viewCtx = () => ({ savePost: (p) => saveOne(p), share: (p) => M.share(p), cloak: () => toggleCloak(), openTab: (hash, title, thumb) => openTab(hash, { title, thumb }), tabsOn: newTabsOn, roamHash: roamHashFor, go, refresh: applyRoute, runSmart, openViewer, runEntry, saveSmart: saveSmartFromEntry, provId: prov.id, readPool, openFollow, feedOf, openSettings, editSources: (b) => editSources(b, () => applyRoute()) });
 
 /* ---------- tabs: what each one remembers, and how it comes back */
 let pendingRestore = null;
@@ -681,7 +681,7 @@ async function saveOne(p) {
     const path = await savePost(p);
     t();
     const how = { embedded: ' · tags & source embedded', sidecar: ' · tags saved in a .xmp beside it' }[actions.lastMeta] || '';
-    toast('Saved to Downloads\\Board Roamer' + how, { action: { label: 'Show', run: () => fetch('/open?reveal=' + encodeURIComponent(path), { method: 'POST' }) }, ms: 5000 });
+    toast('Saved to ' + downloadsName() + how, { action: isWeb() ? null : { label: 'Show', run: () => fetch('/open?reveal=' + encodeURIComponent(path), { method: 'POST' }) }, ms: 5000 });
   } catch (e) {
     t();
     toast('Download failed: ' + e.message, { kind: 'err' });
@@ -810,7 +810,7 @@ function tagAction(tag, mode, provId) {
 Object.assign(M, {
   go: (hash) => go(hash),
   openTab: (hash, title, thumb) => openTab(hash, { title, thumb }),
-  tabsOn: () => tabsEnabled(),
+  tabsOn: () => newTabsOn(),
   roamHash: roamHashFor,
   tagAction: (t, m, pv) => tagAction(t, m, pv),
   toggleStar: (t, pv) => toggleStar(t, pv),
@@ -1074,7 +1074,7 @@ bindContext(routesEl, (e) => {
   if (b) return [
     { header: b.name },
     { label: 'Run this board', icon: 'compass', run: () => runSmart(b) },
-    tabsEnabled() && { label: 'Open in new tab', icon: 'plus', run: () => openTab(roamHashFor(b.terms, b.filters, b.provider), { title: b.name, thumb: (b.cover || [])[0] }) },
+    newTabsOn() && { label: 'Open in new tab', icon: 'plus', run: () => openTab(roamHashFor(b.terms, b.filters, b.provider), { title: b.name, thumb: (b.cover || [])[0] }) },
     { label: 'Rename', icon: 'edit', run: async () => { const n = await promptText('Rename board', b.name); if (n) boards.update(b.id, { name: n }); } },
     boards.counts(b) && b.newCount && { label: 'Mark seen', icon: 'check', run: () => boards.markSeen(b.id) },
     S('boardCounters') !== false && { label: 'Show new-post counter', icon: 'sparkle', checked: !b.hideNew, run: () => boards.update(b.id, { hideNew: !b.hideNew }) },
@@ -1503,13 +1503,13 @@ rail.addEventListener('click', (e) => {
 
 /* middle-click (or Ctrl/Cmd+click) a section, card or link to open it in a new tab */
 const routeOf = (t) => { const el = t.closest?.('a[href^="#/"],[data-hash]'); return el && (el.dataset.hash || el.getAttribute('href')); };
-document.addEventListener('mousedown', (e) => { if (e.button === 1 && tabsEnabled() && routeOf(e.target)) e.preventDefault(); });
+document.addEventListener('mousedown', (e) => { if (e.button === 1 && newTabsOn() && routeOf(e.target)) e.preventDefault(); });
 document.addEventListener('auxclick', (e) => {
-  const hash = e.button === 1 && tabsEnabled() && routeOf(e.target);
+  const hash = e.button === 1 && newTabsOn() && routeOf(e.target);
   if (hash) (e.preventDefault(), openTab(hash));
 });
 document.addEventListener('click', (e) => {
-  if (!(e.ctrlKey || e.metaKey) || !tabsEnabled()) return;
+  if (!(e.ctrlKey || e.metaKey) || !newTabsOn()) return;
   const hash = routeOf(e.target);
   if (hash) (e.preventDefault(), e.stopPropagation(), openTab(hash));
 }, true);

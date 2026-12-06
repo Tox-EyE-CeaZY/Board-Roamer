@@ -12,12 +12,13 @@
 import { kv, emit, voted } from './store.js';
 import { sleep } from './util.js';
 import * as P from './fa-parse.js';
-import { isAndroid, native } from './platform.js';
+import { isAndroid, native, isWeb } from './platform.js';
 
 const enc = encodeURIComponent;
 export const FA_ID = 'fa';
 /** Every build: the desktop app's sign-in window and proxy rules live in src/, the Android app's in Fa.java and FaNet.java. */
-export const faSupported = () => true;
+/** Every build except the web app: a browser cannot keep Fur Affinity's pace and rules, or hold its sign-in. */
+export const faSupported = () => !isWeb();
 
 export const faUrl = {
   front: () => P.FA_WEB + '/',

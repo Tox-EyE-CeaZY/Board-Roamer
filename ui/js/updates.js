@@ -3,7 +3,7 @@
  * does the install (desktop: replace the program and restart; Android: hand the APK to the system installer).
  */
 import { S, emit } from './store.js';
-import { isAndroid, native } from './platform.js';
+import { isAndroid, native, isWeb } from './platform.js';
 import { REPO, RELEASES_URL, isNewer } from './version.js';
 import { GROUPS, mergeNotes } from './notes.js';
 import { h } from './util.js';
@@ -118,6 +118,7 @@ export async function installUpdate() {
 
 /** Quietly check at start (and now and then), and nudge once when something newer exists. */
 export function startAutoUpdateCheck(openSettings) {
+  if (isWeb()) return; // the web app is always the newest version: reload to update
   const run = async () => {
     if (S('autoUpdate') === false) return;
     const was = getUpdateState().latest?.version;

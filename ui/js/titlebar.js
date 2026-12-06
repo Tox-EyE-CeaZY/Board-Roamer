@@ -1,5 +1,5 @@
 import { h } from './util.js';
-import { isAndroid, native } from './platform.js';
+import { isAndroid, native, isPWA, onLayout } from './platform.js';
 import { icon } from './icons.js';
 
 /**
@@ -32,8 +32,48 @@ document.addEventListener('fullscreenchange', () => {
   if (!isNative()) root.classList.toggle('fullscreen', !!document.fullscreenElement);
 });
 
+/**
+ * The installed web app (PWA). Chrome and Edge can let the app draw into the title bar ("window controls overlay"): the same bar the
+ * desktop app has, minus the window buttons, which the system keeps drawing over its right end. The browser puts a small button
+ * beside them to collapse the bar into the app or bring the system title back; this follows that.
+ */
+function initWebTitlebar() {
+  const wco = navigator.windowControlsOverlay;
+  if (!wco || !isPWA()) return;
+  const bar = document.getElementById('titlebar');
+  const tabs = document.getElementById('tabs');
+  const home = { parent: tabs.parentElement, next: tabs.nextSibling };
+  const label = h('span', { class: 'tb-ctx' });
+  const tbTabs = h('div', { class: 'tb-tabs' });
+  bar.append(
+    h('div', { class: 'tb-drag tb-left' },
+      h('span', { class: 'tb-mark', html: '<svg viewBox="0 0 40 40" width="16" height="16"><rect x="3" y="3" width="34" height="34" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="20" cy="20" r="10" fill="none" stroke="currentColor" stroke-width="1.6" opacity=".55"/><path d="M20 8 25 20 20 32 15 20z" fill="var(--accent)"/></svg>' }),
+      h('span', { class: 'tb-name' }, 'BOARD', h('i', {}, '/'), 'ROAMER'),
+      label),
+    tbTabs,
+    h('div', { class: 'tb-drag tb-fill' }));
+  const paint = () => {
+    const v = document.body.dataset.view || 'roam';
+    label.textContent = v;
+  };
+  new MutationObserver(paint).observe(document.body, { attributes: true, attributeFilter: ['data-view'] });
+  paint();
+  const sync = () => {
+    const on = !!wco.visible && !document.fullscreenElement;
+    root.classList.toggle('wco', on);
+    root.classList.toggle('tabs-in-bar', on);
+    bar.hidden = !on;
+    if (on) tbTabs.append(tabs);
+    else home.parent.insertBefore(tabs, home.next && home.next.parentNode === home.parent ? home.next : null);
+  };
+  wco.addEventListener('geometrychange', sync);
+  document.addEventListener('fullscreenchange', sync);
+  onLayout(sync);
+  sync();
+}
+
 export function initTitlebar() {
-  if (!isNative()) return;
+  if (!isNative()) return initWebTitlebar();
   window.__wstate = (s) => {
     root.classList.toggle('maxed', !!s.max);
     fs = !!s.fs;

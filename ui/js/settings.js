@@ -12,7 +12,7 @@ import { sendTest } from './notify.js';
 import { devices } from './local.js';
 import { reveal, openExternal } from './actions.js';
 import { checkForUpdate, installUpdate, onUpdate, appInfo, fetchReleases } from './updates.js';
-import { isPhone, isTouch, isAndroid, native } from './platform.js';
+import { isPhone, isTouch, isAndroid, native, isWeb, isBrowserTab } from './platform.js';
 import { isNative } from './titlebar.js';
 import { THEME_GROUPS } from './themes.js';
 
@@ -376,9 +376,9 @@ export function openSettings(section) {
         h('input', { class: 'input', value: S('ua'), placeholder: 'BoardRoamer/0.1 (by yourname on e621)', spellcheck: 'false', oninput: (e) => setS('ua', e.target.value.trim()) }))),
     sec('look', 'Look', themeRow, slider('Accent hue', 'hue', 0, 360, 1, (v) => v + '°'), toggle('Topographic backdrop', 'topo'), toggle('Film grain', 'grain'),
       seg('Home screen', 'homeView', [['feed', 'Feed'], ['roam', 'Roam'], ['follows', 'Follows'], ['boards', 'Boards'], ['pools', 'Pools'], ['trail', 'Trail']], 'Where Board Roamer opens. Applies on this device'),
-      seg('Tabs', 'tabs', [['off', 'Off'], ['auto', 'Auto'], ['always', 'Always']], 'Auto shows the tab bar once you open a second tab: right-click or long-press anything and choose Open in new tab, middle-click a section, or press Ctrl+T'),
-      toggle('Reopen my tabs when the app starts', 'restoreTabs'),
-      ...(isPhone() ? [] : [toggle('Pinned Main tab', 'mainTab', 'The first tab is your home: Feed, Roam, Follows, Boards, Pools and Trail open there. Artists, boards and pools you open from it get their own tabs'), seg('Follows freshness', 'followsFresh', [[2, '2 min'], [10, '10 min'], [30, '30 min']], 'How old the last check can be before Follows looks for new posts again when you open or return to it')]),
+      ...(isBrowserTab() ? [] : [seg('Tabs', 'tabs', [['off', 'Off'], ['auto', 'Auto'], ['always', 'Always']], 'Auto shows the tab bar once you open a second tab: right-click or long-press anything and choose Open in new tab, middle-click a section, or press Ctrl+T'),
+      toggle('Reopen my tabs when the app starts', 'restoreTabs')]),
+      ...(isPhone() || isBrowserTab() ? [] : [toggle('Pinned Main tab', 'mainTab', 'The first tab is your home: Feed, Roam, Follows, Boards, Pools and Trail open there. Artists, boards and pools you open from it get their own tabs'), seg('Follows freshness', 'followsFresh', [[2, '2 min'], [10, '10 min'], [30, '30 min']], 'How old the last check can be before Follows looks for new posts again when you open or return to it')]),
       toggle('New-post counters on live boards', 'boardCounters', 'The “N new” mark on live board cards, on their chips above the gallery, and the count next to Boards. To hide it for just one board, right-click or long-press that board')),
     sec('notifications', 'Notifications',
       toggle('Notify me about new content', 'notify', 'A system notification when a check finds something new while the app is in the background. Words only, never a picture', async (on) => {
@@ -399,7 +399,7 @@ export function openSettings(section) {
       toggle('Show artist names', 'notifyNames', 'Off: “New posts from your follows”. On: “New posts from {artist}”. Boards and pools never name themselves'),
       h('div', { class: 'st-row' }, h('div', {}, h('b', {}, 'Try it'), h('small', {}, isAndroid() ? 'On the lock screen, only “New activity” is shown' : 'Sends a notification now. Checks run about every 30 minutes while the app is open')),
         h('button', { class: 'btn', onclick: () => (isAndroid() && !native.notifyAllowed() ? (native.requestNotify(), toast('Allow notifications first', { ms: 2400 })) : sendTest()) }, 'Send a test'))),
-    sec('local', 'Local',
+    isWeb() ? null : sec('local', 'Local',
       toggle('Local files', 'localOn', 'A gallery of the pictures and videos in folders you choose, on this device and on the other devices you sync with. Nothing is copied or changed, and tags stay in Board Roamer'),
       localBox),
     faSupported() ? sec('fa', 'Fur Affinity',
@@ -437,7 +437,7 @@ export function openSettings(section) {
       seg('Comics and pools: "mostly"', 'poolMostly', [[50, 'Over half'], [66, 'Over 2/3'], [80, 'Over 80%']], 'How many of its pages must match before a pool counts as made of that. Then it is hidden (or veiled) in the pool list, or, for a #blur rule, it says so and offers one button that unblurs every page'),
       seg('Comics and pools: blurred-pages warning', 'poolWarn', [[1, 'Any page'], [15, '15%'], [30, '30%']], 'From this share of #blur pages a pool is flagged as having blurred pages. Fewer than that are just blurred one by one'),
       h('div', { class: 'st-note' }, 'One page you don’t like never hides a whole comic: hide rules only take a pool out of the list when most of its pages match, and the matching pages are still veiled or hidden on their own.')),
-    sec('sync', 'Sync', syncBox),
+    isWeb() ? null : sec('sync', 'Sync', syncBox),
     isNative() && !isAndroid() ? sec('background', 'Background', bgBox) : null,
     sec('updates', 'Updates', updBox, toggle('Show what’s new after an update', 'whatsNew', 'A short list of changes, once per version: major work, small new things, then bug fixes'), toggle('Check for updates automatically', 'autoUpdate', 'Looks at this project’s GitHub releases when the app opens. Nothing is installed without your say-so')),
     sec('data', 'Data',

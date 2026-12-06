@@ -1311,6 +1311,11 @@ body.cloaked #app, body.cloaked #viewer, body.cloaked .grain { visibility: hidde
 
 /* ============================ custom title bar ============================ */
 html.native { --tb: 36px; }
+/* installed web app with the title bar collapsed into the app (window controls overlay) */
+html.wco { --tb: env(titlebar-area-height, 36px); }
+html.wco #titlebar { left: env(titlebar-area-x, 0px); right: auto; width: env(titlebar-area-width, 100%); height: env(titlebar-area-height, 36px); app-region: drag; -webkit-app-region: drag; }
+html.wco #titlebar .tb-tabs, html.wco #titlebar button, html.wco #titlebar .tab-i { app-region: no-drag; -webkit-app-region: no-drag; }
+html.wco .tabs-in-bar .tb-tabs .tabstrip { height: env(titlebar-area-height, 36px); }
 html.fullscreen { --tb: 0px; }
 #titlebar { position: fixed; z-index: 950; left: 0; right: 0; top: 0; height: 36px; display: flex; align-items: stretch; justify-content: space-between;
   background: var(--bg); border-bottom: 1px solid var(--line); user-select: none; }
