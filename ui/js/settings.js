@@ -340,12 +340,12 @@ export function openSettings(section) {
         u.latest.published ? h('small', {}, ago(u.latest.published)) : null,
         u.latest.notes ? h('p', {}, u.latest.notes) : h('small', {}, 'This release came without a changelog.'),
         h('div', { class: 'row-btns' },
-          h('button', { class: 'btn primary', disabled: u.installing, onclick: () => installUpdate() }, u.installing ? (u.progress ? `Downloading… ${u.progress}%` : 'Working…') : 'Update now'),
+          h('button', { class: 'btn primary', disabled: u.installing, onclick: () => installUpdate() }, u.installing ? (u.progress ? `Downloading… ${u.progress}%` : 'Working…') : (isWeb() ? 'Reload to update' : 'Update now')),
           h('button', { class: 'btn', onclick: () => openExternal(u.latest.url) }, 'Release notes'))));
     } else if (u.latest && !u.checking && !u.error) {
       kids.push(h('div', { class: 'st-note' }, `You have the newest version${u.checked ? ` (checked ${ago(u.checked)})` : ''}.`));
     }
-    if (u.checking) kids.push(h('div', { class: 'st-note' }, 'Checking GitHub…'));
+    if (u.checking) kids.push(h('div', { class: 'st-note' }, isWeb() ? 'Checking for a newer version…' : 'Checking GitHub…'));
     if (u.error) kids.push(h('div', { class: 'st-note upd-err' }, u.error));
     kids.push(h('div', { class: 'row-btns' },
       h('button', { class: 'btn', disabled: u.checking || u.installing, onclick: () => checkForUpdate({ force: true }) }, u.checking ? 'Checking…' : 'Check now'),

@@ -35,7 +35,7 @@ export function parseNotes(body, version = '') {
     const text = clean(para.join(' '));
     para = [];
     if (!text) return;
-    if (cat === 'skip') return;
+    if (cat === 'skip' || /^(none|n\/a|nothing|no changes?)\.?$/i.test(text)) return;
     (cat ? out[cat] : plain).push(shorten(text));
   };
   for (const raw of lines) {

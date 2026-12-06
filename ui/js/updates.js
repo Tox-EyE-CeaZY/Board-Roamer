@@ -5,7 +5,7 @@
 import { S, emit } from './store.js';
 import { isAndroid, native, isWeb } from './platform.js';
 import { REPO, RELEASES_URL, isNewer } from './version.js';
-import { GROUPS, mergeNotes } from './notes.js';
+import { GROUPS, mergeNotes, parseNotes } from './notes.js';
 import { h } from './util.js';
 import { dialog } from './ui.js';
 
@@ -38,15 +38,14 @@ export function getUpdateState() {
   return { ...state, current: cur, os: app?.os, arch: app?.arch, available: !!(state.latest && cur && isNewer(state.latest.version, cur)) };
 }
 
-/** The changelog part of a release body: what the pull request said, without the boilerplate or markdown noise. */
-export function releaseNotes(body, max = 1600) {
-  let t = String(body || '').replace(/\r/g, '').split('<!-- end-of-changes -->')[0];
-  t = t.replace(/<!--[\s\S]*?-->/g, '').split(/\n{2,}/).filter((p) => !/^Android: Android or Play Protect/.test(p.trim())).join('\n\n');
-  t = t.replace(/^#+\s*/gm, '').replace(/\*\*([^*]+)\*\*/g, '$1').replace(/`([^`]+)`/g, '$1').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/^\s*[-*]\s+/gm, '• ').replace(/\n{3,}/g, '\n\n').trim();
+/** The changelog of a release as plain text: Major Work, Small New Things, Bug Fixes, each with its bullets (empty groups left out). */
+export function releaseNotes(body, max = 1600, version = '') {
+  const n = parseNotes(body, version);
+  let t = GROUPS.filter((g) => n[g.id].length).map((g) => `${g.label}\n${n[g.id].map((x) => '• ' + x).join('\n')}`).join('\n\n');
   return t.length > max ? t.slice(0, max).replace(/\s+\S*$/, '') + '…' : t;
 }
 
-const toRelease = (j) => ({ version: String(j.tag_name || '').replace(/^v/i, ''), name: j.name || j.tag_name, notes: releaseNotes(j.body), body: j.body || '', url: j.html_url || RELEASES_URL, published: j.published_at });
+const toRelease = (j) => ({ version: String(j.tag_name || '').replace(/^v/i, ''), name: j.name || j.tag_name, notes: releaseNotes(j.body, 1600, String(j.tag_name || '').replace(/^v/i, '')), body: j.body || '', url: j.html_url || RELEASES_URL, published: j.published_at });
 
 let recent = null; // newest releases with their notes, for "What's new" and "All releases"
 /** The newest releases (with changelogs), newest first. Cached for the session unless forced. */
@@ -64,6 +63,7 @@ export async function checkForUpdate({ force = false } = {}) {
   if (state.checking) return getUpdateState();
   if (!force && Date.now() - state.checked < EVERY) return getUpdateState();
   push({ checking: true, error: '' });
+  if (isWeb()) return checkWebUpdate();
   try {
     const res = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { Accept: 'application/vnd.github+json' } });
     if (res.status === 404) throw new Error('No release has been published yet');
@@ -81,6 +81,33 @@ export async function checkForUpdate({ force = false } = {}) {
   return getUpdateState();
 }
 
+/** The web app has no download: the newest deploy is on the site itself (/version.json, written by the build). */
+async function checkWebUpdate() {
+  try {
+    const res = await fetch('/version.json', { cache: 'no-store' });
+    if (!res.ok) throw new Error('Could not check the site for a newer version');
+    const { version } = await res.json();
+    let rel = null;
+    try { rel = (await fetchReleases()).find((r) => r.version === version) || null; } catch { /* the notes are a nicety */ }
+    state.latest = { version, name: rel?.name || version, notes: rel?.notes || '', url: rel?.url || RELEASES_URL, published: rel?.published || null, asset: null };
+    state.checked = Date.now();
+    save();
+    push({ checking: false });
+  } catch (e) {
+    push({ checking: false, error: /Failed to fetch|NetworkError/i.test(e.message) ? 'Could not reach the site. Check your connection' : e.message });
+  }
+  return getUpdateState();
+}
+
+/** Web: drop the service worker and its caches, then reload so the newest deploy loads (also inside the installed app). */
+export async function reloadForUpdate() {
+  push({ installing: true, error: '' });
+  try { sessionStorage.setItem('br1:webReload', String(state.latest?.version || '')); } catch { /* ignore */ }
+  try { for (const r of await navigator.serviceWorker?.getRegistrations?.() || []) await r.unregister(); } catch { /* ignore */ }
+  try { for (const k of await caches.keys()) await caches.delete(k); } catch { /* ignore */ }
+  location.reload();
+}
+
 /** The file in the release that matches this device. */
 export function assetName() {
   if (!app) return '';
@@ -92,6 +119,7 @@ export function assetName() {
 export async function installUpdate() {
   const u = getUpdateState();
   if (!u.available) return;
+  if (isWeb()) return reloadForUpdate();
   if (!u.latest.asset) {
     push({ error: `This release has no ${assetName()} file yet. Open the release page to download it by hand.` });
     return;
@@ -118,7 +146,7 @@ export async function installUpdate() {
 
 /** Quietly check at start (and now and then), and nudge once when something newer exists. */
 export function startAutoUpdateCheck(openSettings) {
-  if (isWeb()) return; // the web app is always the newest version: reload to update
+  if (isWeb()) return startWebUpdateWatch();
   const run = async () => {
     if (S('autoUpdate') === false) return;
     const was = getUpdateState().latest?.version;
@@ -169,4 +197,26 @@ export function startWhatsNew(openSettings) {
     if (r === 'all') openSettings('updates');
   };
   setTimeout(() => run().catch(() => {}), 2500);
+}
+
+/** Web: look for a newer deploy at start (and reload at once, before anything is open), then on return to the app and every 30 minutes (ask first). */
+function startWebUpdateWatch() {
+  let first = true, asked = '';
+  const run = async () => {
+    await appInfo();
+    const u = await checkForUpdate({ force: true });
+    if (!u.available) return;
+    const v = u.latest.version;
+    let tried = null;
+    try { tried = sessionStorage.getItem('br1:webReload'); } catch { /* ignore */ }
+    if (tried === v) return; // already reloaded for this one and still behind: don't loop
+    if (first) return reloadForUpdate();
+    if (asked !== v) {
+      asked = v;
+      emit('toast', { msg: `Board Roamer ${v} is available`, ms: 20000, action: { label: 'Reload', run: () => reloadForUpdate() } });
+    }
+  };
+  run().catch(() => {}).finally(() => { first = false; });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) run().catch(() => {}); });
+  setInterval(() => !document.hidden && run().catch(() => {}), 30 * 60 * 1000);
 }
