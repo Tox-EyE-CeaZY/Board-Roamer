@@ -35,6 +35,7 @@ import { initTitlebar, isNative, windowCommand } from './titlebar.js';
 import { showMenu, bindContext, closeMenu, menuOpen } from './ctxmenu.js';
 import { isPhone, isTouch, isAndroid, isWeb, downloadsName, onLayout, native, onBack, haptic } from './platform.js';
 import { M, postMenu, tagMenu, faUserMenu, linkMenu } from './menus.js';
+import { startFalvion } from './falvion.js';
 
 /* ================================================================== state */
 let prov = getProvider(S('provider'));
@@ -1719,6 +1720,7 @@ function boot() {
   startAutoSync();
   startAutoUpdateCheck((section) => openSettings(section));
   startWhatsNew((section) => openSettings(section));
+  startFalvion(); // web only: messages from a Falvion sign-in, and the automatic sign-in
   applyRoute();
   history.replaceState({ n: 0, t: activeTabId() }, '');
   // quietly keep followed artists fresh

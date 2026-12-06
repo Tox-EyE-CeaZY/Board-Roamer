@@ -42,7 +42,7 @@ const manifest = {
 writeFileSync(join(dist, 'manifest.webmanifest'), JSON.stringify(manifest, null, 2));
 
 writeFileSync(join(dist, '_redirects'), '/* /index.html 200\n');
-writeFileSync(join(dist, '_routes.json'), JSON.stringify({ version: 1, include: ['/img', '/relay'], exclude: [] }));
+writeFileSync(join(dist, '_routes.json'), JSON.stringify({ version: 1, include: ['/img', '/relay', '/auth/*'], exclude: [] }));
 writeFileSync(join(dist, '_headers'), [
   '/*', '  X-Content-Type-Options: nosniff', '  Referrer-Policy: strict-origin-when-cross-origin', '',
   '/sw.js', '  Cache-Control: no-cache', '',

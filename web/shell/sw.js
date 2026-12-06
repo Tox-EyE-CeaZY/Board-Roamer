@@ -14,7 +14,7 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   const url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== location.origin) return;
-  if (url.pathname === '/relay' || url.pathname === '/img' || url.pathname === '/sw.js') return;
+  if (url.pathname === '/relay' || url.pathname === '/img' || url.pathname === '/sw.js' || url.pathname.startsWith('/auth/')) return; // never cache sign-in
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
     try {
