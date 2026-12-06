@@ -28,3 +28,13 @@ app (`client_id`), and that is the only row it can touch. No new scope is needed
 `settings` holds values, `settingsT` holds the time (ms) each one last changed. Board Roamer merges per setting, the newest change to each wins
 (`ui/js/settingsmerge.js`), so two devices changing different settings never overwrite each other. The merge is done by Board Roamer's server, not Falvion.
 Flow per sync: `GET` -> merge -> `PUT` with the version it read (retry on 409, up to 3 times). Roughly one round trip at start, after a setting changes, and every few minutes.
+
+## Lists sync (3.9.0)
+The one stored document now also carries `lists` (ui/js/cloudlists.js `pack`): follows (the FA watch list is follows on `fa`), boards and saved searches
+(no covers or counts), pins as `[site, id, pinnedAt]` only, saved pools/comics (library), folders, tag links, reading place, tombstones.
+No pictures, post details or "new" counts. The server (web/functions/auth/sync.js) merges with `syncmerge.merge` (per item, tombstones, newest wins)
+and PUTs with If-Match (3 tries on 409). A device that receives a pin it doesn't have fetches the post once (`hydratePins` in cloudsync.js).
+Sync runs at start, a few seconds after any list change (only if something that travels changed), on returning to the app, every 5 min, and
+from Settings > Falvion account > Sync now. The server answers `reason: not_allowed` (403: the app's "May store app data" box is off) /
+`not_available` (404) / `too_big` (over ~250 KB) and Settings shows a plain sentence for each. Test: `node tools/cloudlists-test.mjs`.
+If it ever outgrows 256 KB, ask Falvion for several named documents per app.

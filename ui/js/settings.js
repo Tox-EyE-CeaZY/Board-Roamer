@@ -363,7 +363,7 @@ export function openSettings(section) {
     const c = cloudStatus();
     cloudText.textContent = S('cloudSync') === false ? 'Off: this device keeps its own settings.'
       : c.phase === 'syncing' ? 'Syncing…' : c.phase === 'error' || c.phase === 'unavailable' ? c.msg
-      : c.last ? 'Up to date · ' + new Date(c.last).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : 'Your theme and settings follow you to your other devices.';
+      : c.last ? 'Up to date · ' + new Date(c.last).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : 'Your lists and settings follow you to your other devices.';
   };
   const paintFalv = () => {
     const { configured, user } = falvionState();
@@ -378,13 +378,14 @@ export function openSettings(section) {
       return;
     }
     const cloud = h('button', { class: 'tgl' + (S('cloudSync') !== false ? ' on' : ''), role: 'switch', onclick: () => { setS('cloudSync', S('cloudSync') === false); cloud.classList.toggle('on', S('cloudSync') !== false); paintCloudText(); if (S('cloudSync') !== false) syncCloud(); } }, h('i'));
-    const cloudRow = h('div', { class: 'st-row' }, h('div', {}, h('b', {}, 'Keep my settings in step'), cloudText), cloud);
+    const cloudRow = h('div', { class: 'st-row' }, h('div', {}, h('b', {}, 'Keep my lists and settings in step'), cloudText), cloud);
     paintCloudText();
     falvBox.replaceChildren(
       falvionCard(user),
       cloudRow,
-      h('div', { class: 'st-note' }, 'Your theme, accent, viewer and reader choices, blacklist and starred tags follow your account to every device you sign in on, and everything is still stored on each device. Changes from two devices are merged setting by setting, so neither overwrites the other. Logins, layout size and notification choices stay on each device.'),
+      h('div', { class: 'st-note' }, 'Your follows (including the Fur Affinity watch list), boards, pins, saved searches, saved pools and comics, folders, reading place, theme, blacklist and viewer and reader choices follow your account to every device you sign in on. Only the lists themselves are stored (names, tags, ids), never pictures or “what’s new” counts. Everything is still kept on each device, and two devices are merged item by item, so a deletion on one stays deleted. Logins, layout size and notification choices stay on each device.'),
       h('div', { class: 'row-btns' },
+        h('button', { class: 'btn primary', onclick: async (e) => { const b = e.currentTarget; b.disabled = true; await syncCloud(); b.disabled = false; paintCloudText(); toast(cloudStatus().phase === 'idle' ? 'Synced with your Falvion account' : cloudStatus().msg || 'Couldn’t sync', { kind: cloudStatus().phase === 'idle' ? undefined : 'err', ms: 4200 }); } }, 'Sync now'),
         h('button', { class: 'btn', onclick: () => openExternal('https://falvion.net', true) }, 'Open Falvion'),
         h('button', { class: 'btn', onclick: async () => { await falvionSignOut(); } }, 'Sign out')),
       ...(autoRow ? [autoRow] : []),

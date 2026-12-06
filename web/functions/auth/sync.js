@@ -5,9 +5,12 @@
 // Both the web app (cookie) and the desktop/Android apps (Bearer token from /auth/native) call it. Until Falvion ships that endpoint
 // the answer is sync:false and the apps say so quietly.
 import { config, open, seal, readCookie, cookie, json, cors, bearer, checkSession, appData, SESSION_COOKIE, SESSION_DAYS, NATIVE_DAYS } from '../../lib/falvion.js';
-import { mergeSettings, cleanSettings } from '../../../ui/js/settingsmerge.js';
+import { mergeSettings, cleanSettings, canon } from '../../../ui/js/settingsmerge.js';
+import { merge as mergeLibrary } from '../../../ui/js/syncmerge.js';
+import { pack, unpack } from '../../../ui/js/cloudlists.js';
 
 const MAX_BODY = 400000;
+const MAX_DOC = 250000; // Falvion keeps 256 KB per person per app
 
 export async function onRequestOptions() { return new Response(null, { status: 204, headers: cors }); }
 
@@ -47,20 +50,28 @@ export async function onRequestPost({ request, env }) {
 
   try {
     const mine = cleanSettings(body.doc, now);
+    const mineLists = body.lists && typeof body.lists === 'object' ? body.lists : null; // follows, boards, pins, pools...
     for (let attempt = 0; attempt < 3; attempt++) {
       const g = await appData(cfg, r.access, 'GET');
-      if (g.status === 404 || g.status === 405 || g.status === 501 || g.status === 403) { await persist(); return json(out, 200, headers); } // Falvion hasn't shipped it (yet)
+      if (g.status === 403) { await persist(); return json({ ...out, reason: 'not_allowed' }, 200, headers); } // the app's "May store app data" box is off at Falvion
+      if (g.status === 404 || g.status === 405 || g.status === 501) { await persist(); return json({ ...out, reason: 'not_available' }, 200, headers); } // Falvion hasn't shipped it (yet)
       if (g.status !== 200 || !g.data) { await persist(); return json({ ...out, stale: true }, 200, headers); }
       const stored = g.data.data && typeof g.data.data === 'object' ? g.data.data : null;
       const theirs = cleanSettings(stored || {}, now);
       const merged = cleanSettings(mergeSettings(theirs, mine), now);
-      if (JSON.stringify(merged) !== JSON.stringify(theirs) || !stored) {
-        const p = await appData(cfg, r.access, 'PUT', { data: { v: 1, ...merged } }, g.data.version ?? 0);
+      let lists = stored && stored.lists ? stored.lists : null;
+      if (mineLists) lists = pack(mergeLibrary(unpack(lists), unpack(mineLists)));
+      const next = { v: 1, ...merged, ...(lists ? { lists } : {}) };
+      if (JSON.stringify(next).length > MAX_DOC) { await persist(); return json({ ...out, reason: 'too_big', bytes: JSON.stringify(next).length }, 200, headers); }
+      if (!stored || canon(next) !== canon(stored)) {
+        const p = await appData(cfg, r.access, 'PUT', { data: next }, g.data.version ?? 0);
         if (p.status === 409 || p.status === 412) continue; // another device saved in between: read again and merge again
+        if (p.status === 413) { await persist(); return json({ ...out, reason: 'too_big' }, 200, headers); }
+        if (p.status === 403) { await persist(); return json({ ...out, reason: 'not_allowed' }, 200, headers); }
         if (p.status < 200 || p.status >= 300) { await persist(); return json({ ...out, stale: true }, 200, headers); }
       }
       await persist();
-      return json({ ...out, sync: true, doc: merged }, 200, headers);
+      return json({ ...out, sync: true, doc: merged, ...(lists ? { lists } : {}) }, 200, headers);
     }
   } catch { /* Falvion unreachable */ }
   await persist();

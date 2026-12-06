@@ -311,6 +311,15 @@ export const boards = {
     if (n) (b.updated = Date.now()), saveBoards();
     return n;
   },
+  /** A pin that arrived from the account as just an id, now fetched: put it in place with its original pinned-at time. */
+  addPinned(id, post, pinnedAt) {
+    const b = boards.get(id);
+    if (!b || b.posts.some((q) => postKey(q) === postKey(post))) return false;
+    b.posts.push({ ...snapshot(post), pinnedAt });
+    b.posts.sort((x, y) => (y.pinnedAt || 0) - (x.pinnedAt || 0));
+    saveBoards();
+    return true;
+  },
   removePosts(id, keys) {
     const b = boards.get(id);
     if (!b) return;
