@@ -201,6 +201,8 @@ export const native = {
   setLinks: (on) => call('setLinks', !!on),
   openLinkSettings: () => call('openLinkSettings'),
   open: (url) => call('openUrl', url),
+  /** Android: what came back from signing in with Falvion in the browser ({state, ticket, error}), once, or {}. */
+  falvionPending: () => { try { return has('falvionPending') ? JSON.parse(call('falvionPending') || '{}') : {}; } catch { return {}; } },
   reveal: (uri) => call('reveal', uri || ''),
   share: (text, title) => call('share', text || '', title || ''),
   shareFile: (url, name) => call('shareFile', url, name || 'image'),

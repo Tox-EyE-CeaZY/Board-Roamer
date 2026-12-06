@@ -2,6 +2,7 @@
 
 mod appcfg;
 mod fa;
+mod falvion;
 mod local;
 mod meta;
 mod os;
@@ -94,6 +95,8 @@ fn handle(rq: tiny_http::Request) {
             let p = p.to_string();
             local::remote(rq, &p, query)
         }
+        "/falvion/return" => falvion::on_return(rq, query),
+        "/falvion/pending" => falvion::pending(rq),
         "/update/info" => updater::info(rq),
         "/update/apply" => updater::apply(rq),
         p if p.starts_with("/app/") => {

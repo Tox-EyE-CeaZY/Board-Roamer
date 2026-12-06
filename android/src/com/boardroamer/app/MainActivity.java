@@ -396,9 +396,35 @@ public class MainActivity extends Activity {
         return m.find() ? "#/open?u=" + Uri.encode(m.group()) : "";
     }
 
+    /** What Falvion sign-in brought back (JSON {state, ticket, error}), kept until the page asks for it (Bridge.falvionPending). */
+    volatile String falvionReturn = "";
+
+    private void takeFalvionReturn(Uri u) {
+        try {
+            String state = clean(u.getQueryParameter("state"), 64), ticket = clean(u.getQueryParameter("ticket"), 3900), error = clean(u.getQueryParameter("error"), 40);
+            if (state.isEmpty() || (ticket.isEmpty() && error.isEmpty())) return;
+            falvionReturn = new JSONObject().put("state", state).put("ticket", ticket).put("error", error).toString();
+        } catch (Exception ignored) { }
+    }
+
+    private static String clean(String s, int max) {
+        if (s == null) return "";
+        StringBuilder b = new StringBuilder();
+        for (int k = 0; k < s.length() && b.length() < max; k++) {
+            char c = s.charAt(k);
+            if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_' || c == '.') b.append(c);
+        }
+        return b.toString();
+    }
+
     private void handleIntent(Intent i) {
         if (i == null) return;
         String s = null;
+        if (Intent.ACTION_VIEW.equals(i.getAction()) && i.getData() != null && "boardroamer".equals(i.getData().getScheme()) && "auth".equals(i.getData().getHost())) {
+            takeFalvionReturn(i.getData());
+            pendingHash = "";
+            return;
+        }
         if (Widgets.ACTION_OPEN.equals(i.getAction())) { // a tap on a home screen widget: it names the screen to open
             String hash = i.getStringExtra("hash");
             pendingHash = hash != null && hash.startsWith("#/") && hash.length() < 2000 ? hash : "";

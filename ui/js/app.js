@@ -35,6 +35,7 @@ import { initTitlebar, isNative, windowCommand } from './titlebar.js';
 import { showMenu, bindContext, closeMenu, menuOpen } from './ctxmenu.js';
 import { isPhone, isTouch, isAndroid, isWeb, downloadsName, onLayout, native, onBack, haptic } from './platform.js';
 import { M, postMenu, tagMenu, faUserMenu, linkMenu } from './menus.js';
+import { startCloudSync } from './cloudsync.js';
 import { startFalvion, falvionState, onFalvion, falvionAvatar } from './falvion.js';
 
 /* ================================================================== state */
@@ -80,10 +81,10 @@ const fab = h('button', { class: 'fab', hidden: true, 'aria-label': 'Back to top
 const ptr = h('div', { class: 'ptr', 'aria-hidden': 'true', html: icon('refresh', 20) });
 document.body.append(appbar, tabbar, fab);
 
-// Web only: the signed-in Falvion account's picture above Settings; opens Settings > Falvion account.
+// The signed-in Falvion account's picture above Settings; opens Settings > Falvion account.
 const falvMe = h('button', { class: 'ibtn falv-me', hidden: true, onclick: () => openSettings('account') });
 function paintFalvMe(st = falvionState()) {
-  const u = isWeb() ? st.user : null;
+  const u = st.user;
   falvMe.hidden = !u;
   if (!u) return;
   falvMe.title = `${u.display_name} on Falvion`;
@@ -1732,7 +1733,8 @@ function boot() {
   startAutoUpdateCheck((section) => openSettings(section));
   startWhatsNew((section) => openSettings(section));
   paintFalvMe(); onFalvion(paintFalvMe);
-  startFalvion(); // web only: messages from a Falvion sign-in, and the automatic sign-in
+  startFalvion(); // messages from a Falvion sign-in, the automatic sign-in on the web
+  startCloudSync(); // with an account: settings and theme follow you between devices
   applyRoute();
   history.replaceState({ n: 0, t: activeTabId() }, '');
   // quietly keep followed artists fresh

@@ -12,16 +12,12 @@
  *   feed       what the Feed learned: added up per device without counting anything twice (feedmerge.js)
  */
 import { mergeFeed } from './feedmerge.js';
+import { canon, mergeSettings } from './settingsmerge.js';
+export { canon };
 const postKey = (p) => `${p.provider}:${p.id}`;
 const INBOX = 'pins';
 const num = (n) => (typeof n === 'number' && isFinite(n) ? n : 0);
 
-/** Stable text form, so two documents can be compared. */
-export function canon(v) {
-  if (Array.isArray(v)) return '[' + v.map(canon).join(',') + ']';
-  if (v && typeof v === 'object') return '{' + Object.keys(v).sort().filter((k) => v[k] !== undefined).map((k) => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}';
-  return JSON.stringify(v);
-}
 export const same = (a, b) => canon(a) === canon(b);
 
 const maxMap = (a = {}, b = {}) => {
@@ -32,23 +28,6 @@ const maxMap = (a = {}, b = {}) => {
 
 function mergeTomb(a = {}, b = {}) {
   return { b: maxMap(a.b, b.b), bp: maxMap(a.bp, b.bp), s: maxMap(a.s, b.s), t: maxMap(a.t, b.t), l: maxMap(a.l, b.l), f: maxMap(a.f, b.f), tc: Math.max(num(a.tc), num(b.tc)) };
-}
-
-function mergeSettings(a, b) {
-  const settings = {}, settingsT = {};
-  const keys = new Set([...Object.keys(a.settings || {}), ...Object.keys(b.settings || {})]);
-  for (const k of keys) {
-    const ta = num((a.settingsT || {})[k]), tb = num((b.settingsT || {})[k]);
-    const ha = k in (a.settings || {}), hb = k in (b.settings || {});
-    let pick;
-    if (ha && !hb) pick = a;
-    else if (hb && !ha) pick = b;
-    else if (ta !== tb) pick = ta > tb ? a : b;
-    else pick = canon(a.settings[k]) >= canon(b.settings[k]) ? a : b; // a tie: any fixed choice
-    settings[k] = pick.settings[k];
-    settingsT[k] = Math.max(ta, tb);
-  }
-  return { settings, settingsT };
 }
 
 function mergePins(x, y, tomb) {

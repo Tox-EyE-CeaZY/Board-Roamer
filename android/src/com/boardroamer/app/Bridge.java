@@ -156,6 +156,14 @@ final class Bridge {
         }
     }
 
+    /** What came back from signing in with Falvion in the browser (JSON {state, ticket, error}), once; "" when nothing did. */
+    @JavascriptInterface
+    public String falvionPending() {
+        String r = a.falvionReturn;
+        a.falvionReturn = "";
+        return r;
+    }
+
     @JavascriptInterface
     public void openUrl(String url) {
         if (url == null || !(url.startsWith("https://") || url.startsWith("http://"))) return;

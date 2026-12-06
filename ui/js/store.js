@@ -83,6 +83,7 @@ export const DEFAULTS = {
   notifyBoards: true,
   notifyPools: true,
   notifyNames: false, // say which followed artists posted, instead of just "your follows"
+  cloudSync: true, // with a Falvion account: keep the synced settings (theme and the rest) in step across your devices (per device)
   whatsNew: true, // show what changed once after an update
   autoUpdate: true, // look for a newer version on GitHub now and then
   savedClear: 'never', // never | monthly: forget posts saved more than 30 days ago (the list of saved posts is tiny, so the default keeps it forever)
@@ -112,7 +113,8 @@ settings.filters = { ...DEFAULTS.filters, ...settings.filters, ratings: { ...DEF
 
 /** Settings that follow you between devices. Layout/size/phone-only options stay per device, and credentials never leave it. */
 export const SYNC_KEYS = ['provider', 'theme', 'hue', 'topo', 'grain', 'blacklist', 'blacklistMode', 'poolMostly', 'poolWarn', 'starred', 'ua', 'embedMeta', 'autoplay', 'muted', 'videoLoop',
-  'fullOriginal', 'slideshowSec', 'readerMode', 'readerRtl', 'readerFit', 'readerCover', 'subSort', 'subGroup', 'filters', 'showMeta', 'blurThumbs', 'boardCounters', 'feedSources', 'feedScope', 'feedMode', 'feedDtap', 'feedExplore', 'feedFollows', 'feedSyncLikes', 'feedLearn', 'feedStyle'];
+  'fullOriginal', 'slideshowSec', 'readerMode', 'readerRtl', 'readerFit', 'readerCover', 'subSort', 'subGroup', 'filters', 'showMeta', 'blurThumbs', 'boardCounters', 'feedSources', 'feedScope', 'feedMode', 'feedDtap', 'feedExplore', 'feedFollows', 'feedSyncLikes', 'feedLearn', 'feedStyle',
+  'lightbox', 'lightboxScroll', 'wheel', 'volume', 'poolsTab', 'libSort', 'savedClear', 'notifyNames', 'filmstrip'];
 let settingsT = load('settingsT', {}); // when each synced setting was last changed here
 
 export const S = (k) => settings[k];
@@ -560,31 +562,42 @@ export function wipe(what) {
 /* ---------- sync: everything that travels, and how it lands ---------- */
 /** Parts kept elsewhere add themselves here ({snapshot(), apply(value)}): the Feed's learning (feedsync.js). */
 export const syncParts = {};
+/** The synced settings with when each last changed here: {settings, settingsT}. Also what the account sync (cloudsync.js) sends. */
+export function settingsDoc() {
+  const cfg = {}, cfgT = {};
+  for (const k of SYNC_KEYS) {
+    if (settingsT[k]) (cfg[k] = settings[k], cfgT[k] = settingsT[k]);
+    else if (JSON.stringify(settings[k]) !== JSON.stringify(DEFAULTS[k])) (cfg[k] = settings[k], cfgT[k] = 1); // customised before sync existed
+  }
+  return { settings: cfg, settingsT: cfgT };
+}
+
+/** Take the synced settings from a merged document. Returns the keys that changed (and tells the app about each one). */
+export function applySettings(doc) {
+  const changed = [];
+  for (const k of SYNC_KEYS) {
+    if (!(k in (doc.settings || {}))) continue;
+    const t = (doc.settingsT || {})[k] || 0;
+    if (JSON.stringify(settings[k]) !== JSON.stringify(doc.settings[k])) (settings[k] = doc.settings[k], changed.push(k));
+    if (t) settingsT[k] = t;
+  }
+  if (changed.includes('blacklist')) settings.blacklist = settings.blacklist || [];
+  if (changed.length) save('settings', settings);
+  save('settingsT', settingsT);
+  for (const k of changed) emit('settings', { key: k, value: settings[k] });
+  return changed;
+}
+
 export const syncData = {
   snapshot() {
-    const cfg = {}, cfgT = {};
-    for (const k of SYNC_KEYS) {
-      if (settingsT[k]) (cfg[k] = settings[k], cfgT[k] = settingsT[k]);
-      else if (JSON.stringify(settings[k]) !== JSON.stringify(DEFAULTS[k])) (cfg[k] = settings[k], cfgT[k] = 1); // customised before sync existed
-    }
+    const { settings: cfg, settingsT: cfgT } = settingsDoc();
     const cut = Date.now() - TOMB_KEEP;
     for (const m of ['b', 'bp', 's', 't', 'l', 'f']) for (const k of Object.keys(tomb[m])) if (tomb[m][k] < cut) delete tomb[m][k];
     return JSON.parse(JSON.stringify({ v: 1, settings: cfg, settingsT: cfgT, boards: boardList, subs: subList, library: libList, folders: folderList, tagLinks: linkList, trail, reading: readList, tomb, feed: syncParts.feed?.snapshot() }));
   },
   /** Replace local state with a merged document. */
   apply(doc) {
-    const changed = [];
-    for (const k of SYNC_KEYS) {
-      if (!(k in (doc.settings || {}))) continue;
-      const t = (doc.settingsT || {})[k] || 0;
-      if (JSON.stringify(settings[k]) !== JSON.stringify(doc.settings[k])) (settings[k] = doc.settings[k], changed.push(k));
-      if (t) settingsT[k] = t;
-    }
-    if (changed.length) {
-      if (changed.includes('blacklist')) settings.blacklist = settings.blacklist || [];
-      save('settings', settings);
-    }
-    save('settingsT', settingsT);
+    const changed = applySettings(doc);
     boardList = Array.isArray(doc.boards) ? doc.boards : boardList;
     if (!boardList.some((b) => b.id === INBOX)) boardList.unshift({ id: INBOX, name: 'Pins', kind: 'pins', inbox: true, hue: 85, created: Date.now(), updated: Date.now(), posts: [] });
     subList = Array.isArray(doc.subs) ? doc.subs : subList;
@@ -599,7 +612,6 @@ export const syncData = {
     save('boards', boardList); save('subs', subList); save('library', libList); save('trail', trail); save('reading', readList); save('tomb', tomb);
     if (doc.feed) syncParts.feed?.apply(doc.feed);
     emit('boards'); emit('subs'); emit('library'); emit('trail');
-    for (const k of changed) emit('settings', { key: k, value: settings[k] });
     return changed;
   },
   counts: () => ({ boards: boardList.length, pins: boardList.reduce((n, b) => n + (b.kind === 'pins' ? b.posts.length : 0), 0), follows: subList.length, library: libList.length, trail: trail.length }),

@@ -32,6 +32,23 @@ Optional: `FALVION_URL` (default https://rp.falvion.net), `FALVION_CLIENT_ID` (d
 origin; the registered return address is `<that>/auth/falvion/callback`). Missing secrets = feature off, button hidden.
 Preview deployments (*.pages.dev) are not registered at Falvion, so sign-in only works on the real address.
 
+## Native apps (desktop Windows/macOS/Linux and Android, 3.8.0)
+They can't keep a client secret, so they sign in **through the web app's server**; nothing new to register at Falvion (same client id, same
+callback `https://board.roamerapp.falvion.net/auth/falvion/callback`, and the same two Cloudflare secrets).
+- Server: `web/functions/auth/native/[action].js` (start, exchange, me, logout, status), `startFlow` shared with the web login, `checkSession`
+  shared with `/auth/me`, helpers at the bottom of `web/lib/falvion.js`. No cookies; CORS is open (`*`) because auth is a bearer token.
+- Flow: tapping Sign in (Settings > Falvion account) makes a PKCE verifier + state in the page, opens the system browser at
+  `/auth/native/start?c=<challenge>&s=<state>&to=<return>` and shows an in-app dialog (Cancel / Open the browser again). The server runs the
+  normal Falvion flow; the callback (flow cookie carries `nc/ns/nt`) redirects to the app with `?ticket=&state=` (or `?error=&state=`). The ticket
+  is sealed, valid 120 s, bound to the challenge; the page POSTs `/auth/native/exchange {ticket, verifier}` and gets a sealed token (purpose
+  `native`, 90 days sliding, holds the rotating Falvion refresh token). The page keeps it in localStorage `br1:falvionTok` and calls
+  `/auth/native/me` at start and when Settings opens (server re-checks with Falvion every 10 min and hands back a replacement `token`).
+- Return targets (allowlist in `nativeTarget`): desktop `http://127.0.0.1:<port>/falvion/return` (`src/falvion.rs` keeps it for 5 min, the page
+  polls `/falvion/pending`, only same-origin pages); Android `boardroamer://auth` (manifest intent filter on MainActivity, `falvionReturn` in
+  MainActivity, `Bridge.falvionPending()`; the server answers that target with a page + button because some phone browsers refuse redirects into apps).
+- No silent/automatic sign-in on native (a browser trip must be tapped). Sign out revokes at Falvion and drops the token.
+- Test: against a mock Falvion with dev-server.mjs (start, wrong verifier, exchange, logout/revoke all pass). Not tried on a real Windows/Android build yet.
+
 ## Profile card (3.7.1)
 `falvionCard()` / `falvionAvatar()` in falvion.js: banner (or a gradient in their accent colour), picture ringed in the accent colour,
 name, @username and pronouns, in Settings > Falvion account. A small picture sits in the rail above Settings when signed in (opens that page).
@@ -39,5 +56,21 @@ Only https image addresses are used. Sessions from before 3.7.1 pick the new fie
 
 ## Not done
 - The adult flag is stored but nothing is gated on it yet (Falvion already refuses under-18 accounts for this app).
-- No sync of library or taste data through the account yet; this is identity only.
+- No sync of library or taste data through the account yet; this is identity only (the intended next step: sync user data across devices while everything stays stored locally).
 - Local test: `FALVION_CLIENT_SECRET=... BR_SESSION_SECRET=... FALVION_URL=http://localhost:9000 node dev-server.mjs` against a local Falvion.
+
+## Settings sync through the account (3.8.0)
+Theme and the rest of the synced settings follow the Falvion account on every device (web, desktop, Android); everything also stays stored locally.
+- One rule everywhere: `ui/js/settingsmerge.js` (pure, no imports): newest change per setting wins, so two devices changing different settings both keep
+  their change; used by the phone/computer sync (`syncmerge.js`), `cloudsync.js` and the server. Which settings travel = `SYNC_KEYS` in store.js (the same
+  list as the LAN sync; logins, layout size, notifications and other per-device things never leave the device). `settingsDoc()` / `applySettings()` in
+  store.js are the snapshot / apply for just this part.
+- Client `ui/js/cloudsync.js`: POST `/auth/sync {doc:{settings,settingsT}}` through `accountCall()` (falvion.js: cookie on web, Bearer on native); the answer is
+  the merged doc, merged again locally and applied. Runs after sign-in, at start, ~6 s after a setting changes, on return to the app, every 5 min.
+  Setting `cloudSync` (per device, default on) + status line in Settings > Falvion account.
+- Server `web/functions/auth/sync.js`: merges with the stored copy (`settings:<falvion id>` in KV `BR_SYNC`), keeps only plain keys/size limits, clamps
+  timestamps to now+5 min (a wrong clock can't win forever), also keeps the Falvion session fresh. Without the KV binding it answers `sync:false` and the app says
+  "Not set up on this site yet".
+- **Setup (Cloudflare, once):** create a KV namespace and bind it as `BR_SYNC` on the Pages project `board-roamer-app` (Production and Preview).
+- Clock skew between devices can make an older change win by the skew; acceptable, same as the LAN sync.
+- Test: mock Falvion + dev-server (two clients merge per setting) and Playwright with two signed-in browsers (theme + blacklist from A, hue from D, nothing lost).
