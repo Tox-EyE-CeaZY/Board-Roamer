@@ -8,7 +8,10 @@ on:
   push:
     branches: [main]
     tags: ['v*']
+    # Changes that only touch the web app's own files deploy it (web.yml) without rebuilding or re-releasing the apps.
+    paths-ignore: ['web/**', '.github/workflows/web.yml']
   pull_request:
+    paths-ignore: ['web/**', '.github/workflows/web.yml']
   workflow_dispatch:
 
 permissions:
