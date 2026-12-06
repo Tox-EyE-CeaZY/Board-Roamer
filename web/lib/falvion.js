@@ -126,9 +126,12 @@ export async function falvionUser(cfg, accessToken) {
 }
 
 /** What goes in the session cookie (no email, nothing Board Roamer doesn't show). */
-export function sessionFrom(user, refreshToken, old = null) {
+export function sessionFrom(user, refreshToken, old = null, tok = null) {
   const now = Math.floor(Date.now() / 1000);
+  // The access token is kept (when small enough for a cookie) so the settings sync doesn't have to refresh on every call.
+  const at = tok && typeof tok.access_token === 'string' && tok.access_token.length <= 900 ? tok.access_token : null;
   return {
+    ...(at ? { at, ate: Date.now() + Math.max(0, Number(tok.expires_in) || 0) * 1000 - 30000 } : {}),
     sub: String(user.sub), u: String(user.username || ''), d: String(user.display_name || user.username || ''),
     a: user.avatar_url || null, p: user.profile_url || null, adult: user.adult === true,
     b: user.banner_url || null, pr: user.pronouns ? String(user.pronouns).slice(0, 60) : null,
@@ -144,19 +147,20 @@ export const publicUser = (s) => ({ id: s.sub, username: s.u, display_name: s.d,
 
 /** Check a session with Falvion at most every RECHECK_MS (refresh token rotates). kind: ok (nothing to store, or `session` is the new one),
  *  stale (Falvion busy: keep going), ended (disconnected, banned, signed out everywhere). */
-export async function checkSession(cfg, s) {
-  if (Date.now() - (s.chk || 0) < RECHECK_MS) return { kind: 'ok', user: publicUser(s), session: null };
+export async function checkSession(cfg, s, { access = false } = {}) {
+  const have = s.at && s.ate > Date.now() + 15000 ? s.at : null;
+  if (Date.now() - (s.chk || 0) < RECHECK_MS && (!access || have)) return { kind: 'ok', user: publicUser(s), session: null, access: have };
   let r;
   try { r = await falvionPost(cfg, '/api/oauth2/token', { grant_type: 'refresh_token', refresh_token: s.rt }); } catch { r = null; }
-  if (!r || r.status >= 500 || r.status === 429) return { kind: 'stale', user: publicUser(s), session: null };
+  if (!r || r.status >= 500 || r.status === 429) return { kind: 'stale', user: publicUser(s), session: null, access: null };
   if (!r.ok) {
     if (r.data && r.data.reason === 'rotated_recently') return { kind: 'ok', user: publicUser(s), session: null }; // another tab refreshed
     return { kind: 'ended', user: null, session: null };
   }
   let user = null;
   try { user = await falvionUser(cfg, r.data.access_token); } catch { /* keep the old details */ }
-  const next = sessionFrom(user || { sub: s.sub, username: s.u, display_name: s.d, avatar_url: s.a, profile_url: s.p, adult: s.adult, banner_url: s.b, pronouns: s.pr, theme_color: s.tc }, r.data.refresh_token, s);
-  return { kind: 'ok', user: publicUser(next), session: next };
+  const next = sessionFrom(user || { sub: s.sub, username: s.u, display_name: s.d, avatar_url: s.a, profile_url: s.p, adult: s.adult, banner_url: s.b, pronouns: s.pr, theme_color: s.tc }, r.data.refresh_token, s, r.data);
+  return { kind: 'ok', user: publicUser(next), session: next, access: r.data.access_token };
 }
 
 /* ------------------------------------------------------------------ native apps (desktop and Android) */
@@ -194,3 +198,14 @@ export const cors = {
 };
 
 export const bearer = (request) => (/^Bearer ([A-Za-z0-9_-]{20,3900})$/.exec(request.headers.get('authorization') || '') || [])[1] || null;
+
+/** Falvion's per-app data for this person (see claude/falvion-app-data.md): one JSON blob per person and app, kept with a version number. */
+export async function appData(cfg, access, method, body = null, version = null) {
+  const headers = { authorization: 'Bearer ' + access, accept: 'application/json', 'user-agent': 'BoardRoamerWeb/1.0' };
+  if (body) headers['content-type'] = 'application/json';
+  if (version != null) headers['if-match'] = String(version);
+  const r = await fetch(cfg.falvion + '/api/oauth2/app-data', { method, headers, body: body ? JSON.stringify(body) : undefined });
+  let data = null;
+  try { data = await r.json(); } catch { /* empty */ }
+  return { status: r.status, data };
+}

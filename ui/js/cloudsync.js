@@ -31,7 +31,8 @@ export function syncCloud() {
       const local = settingsDoc();
       const { status, d } = await accountCall('/auth/sync', { doc: local });
       if (status === 401 || !d.signed_in) { report({ phase: 'off', msg: '' }); return false; }
-      if (d.sync === false) { report({ phase: 'unavailable', msg: 'Not syncing yet: this feature isn’t switched on for your account. Your settings are safe on this device.' }); return false; }
+      if (d.stale) throw new Error('busy');
+      if (d.sync === false) { backoff = Date.now() + 30 * 60_000; report({ phase: 'unavailable', msg: 'Not syncing yet: this isn’t available on your account yet. Your settings stay on this device.' }); return false; }
       if (!d.doc) throw new Error('bad answer');
       // merge again here so a change made while the request was out is not lost, then take the result
       const merged = mergeSettings(settingsDoc(), d.doc);
