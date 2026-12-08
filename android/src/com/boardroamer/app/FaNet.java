@@ -142,6 +142,12 @@ final class FaNet {
     static synchronized boolean cleared() { return sane(clearance); }
     static synchronized boolean hasUa() { return !ua.isEmpty(); }
     static synchronized long generation() { return generation; }
+    /** The quick-check window got through to the site: a new session generation, so the app ends its wait and asks again at once. */
+    static void passed(boolean cookie) {
+        synchronized (FaNet.class) { generation++; }
+        challenged = false;
+        log("quick check passed in the window (clearance cookie " + (cookie ? "present" : "not set") + "): the app asks again");
+    }
     static synchronized void clear() { a = ""; b = ""; clearance = ""; ua = ""; generation++; }
     static synchronized String[] snapshot() { return new String[]{a, b, clearance, ua}; }
 
