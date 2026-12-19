@@ -80,6 +80,13 @@ export class ComicReader {
     this.stage.addEventListener('pointerup', (e) => this._pup(e));
     this.stage.addEventListener('pointercancel', (e) => this._pcancel(e));
     this.stage.addEventListener('wheel', (e) => this._wheel(e), { passive: false });
+    // Safari / WKWebView trackpad pinch arrives as gesture events, not ctrl+wheel
+    let gs = 1;
+    for (const t of ['gesturestart', 'gesturechange', 'gestureend']) this.stage.addEventListener(t, (e) => {
+      e.preventDefault();
+      if (t === 'gesturestart') gs = 1;
+      else if (t === 'gesturechange' && this.mode !== 'scroll') { this.setZoomAt(this.zoom * e.scale / gs, e.clientX, e.clientY); gs = e.scale; }
+    }, { passive: false });
     this.root.addEventListener('pointermove', () => this._wake());
     bindContext(this.root, () => this._menu());
   }
@@ -597,7 +604,8 @@ export class ComicReader {
     }
     if (e.ctrlKey) {
       e.preventDefault();
-      this.setZoomAt(this.zoom * Math.exp(-clamp(e.deltaY, -200, 200) * 0.0015), e.clientX, e.clientY);
+      const pinch = e.deltaMode === 0 && Math.abs(e.deltaY) < 50; // trackpad pinch: tiny deltas, stronger gain
+      this.setZoomAt(this.zoom * Math.exp(-clamp(e.deltaY, -200, 200) * (pinch ? 0.012 : 0.0015)), e.clientX, e.clientY);
       return;
     }
     // plain wheel flips pages when the page isn't scrollable (or is already at its edge)
