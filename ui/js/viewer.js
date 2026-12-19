@@ -110,6 +110,7 @@ export class Viewer {
 
     const s = this.stage;
     s.addEventListener('wheel', (e) => this._wheel(e), { passive: false });
+    for (const t of ['gesturestart', 'gesturechange', 'gestureend']) s.addEventListener(t, (e) => this._gesture(e), { passive: false });
     s.addEventListener('pointerdown', (e) => this._pdown(e));
     s.addEventListener('pointermove', (e) => this._pmove(e));
     s.addEventListener('pointerup', (e) => this._pup(e));
@@ -618,8 +619,21 @@ export class Viewer {
     }
     const [cx, cy] = this._stagePoint(e);
     // pixel-mode deltas (mice) come in 100s; clamp so one notch is a gentle ~12% step
+    // a trackpad pinch arrives as ctrl+wheel with tiny deltas (a few px per event): it needs a much stronger gain than a mouse notch
+    const pinch = e.ctrlKey && e.deltaMode === 0 && Math.abs(e.deltaY) < 50;
     const d = clamp(e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY, -240, 240);
-    this.zoomAt(Math.exp(-d * 0.0012), cx, cy);
+    this.zoomAt(Math.exp(-d * (pinch ? 0.012 : 0.0012)), cx, cy);
+  }
+
+  /** Safari / WKWebView trackpad pinch (no ctrl+wheel there): gesture events carry a running scale. */
+  _gesture(e) {
+    if (!this.open_ || e.target.closest('.vw-panel,.pc,.media.doc')) return;
+    e.preventDefault();
+    if (e.type === 'gesturestart') return void (this._gs = 1);
+    if (e.type === 'gestureend') return void (this._gs = 0);
+    const [cx, cy] = this._stagePoint(e);
+    this.zoomAt(e.scale / (this._gs || 1), cx, cy);
+    this._gs = e.scale;
   }
 
   _dbl(e) {
