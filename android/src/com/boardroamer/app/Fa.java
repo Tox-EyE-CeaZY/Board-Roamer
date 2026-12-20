@@ -141,7 +141,32 @@ final class Fa {
     private static volatile String fwResult = null;
     private static volatile CountDownLatch fwLatch = null;
     private static final Object FETCH = new Object();
-    private static volatile boolean readerBroken = false; // it did not answer once: the plain request is used from then on
+    // it did not answer: plain requests for a minute, then a fresh reader is tried. Never for good: Cloudflare ties its clearance to the
+    // web view that passed the check, so plain requests can meet the check again however often the person passes it
+    private static volatile long readerDownUntil = 0;
+    private static final long READER_RETRY_MS = 60_000;
+
+    private static void readerDown(String why) {
+        readerDownUntil = System.currentTimeMillis() + READER_RETRY_MS;
+        FaNet.log(why + ": plain requests for a minute, then a fresh page reader");
+        UI.post(Fa::dropReader);
+    }
+
+    /** The reader is thrown away and built again on its next use (UI thread only). */
+    private static void dropReader() {
+        WebView old = fw;
+        fw = null;
+        fwReady = false;
+        if (old == null) return;
+        try { if (old.getParent() instanceof ViewGroup) ((ViewGroup) old.getParent()).removeView(old); old.stopLoading(); old.destroy(); } catch (RuntimeException ignored) { }
+    }
+
+    /** A check was passed or the person is back from the window: the reader is used again at once. */
+    private static void readerUp() {
+        if (readerDownUntil == 0) return;
+        readerDownUntil = 0;
+        FaNet.log("page reader in use again");
+    }
 
     static final class Bridge {
         @JavascriptInterface public void done(String json) {
@@ -186,6 +211,7 @@ final class Fa {
     private static void runInReader(String js, int tries) {
         if (fw != null && fwReady) fw.evaluateJavascript(js, null);
         else if (tries < 60) UI.postDelayed(() -> runInReader(js, tries + 1), 100);
+        else { CountDownLatch l = fwLatch; if (l != null) l.countDown(); } // the reader never loaded: the caller stops waiting (no answer)
     }
 
     /** For the log: what the page reader sends, never a value (cookie names and lengths, whether its engine matches the check window's). */
@@ -209,19 +235,19 @@ final class Fa {
 
     /** One page, read by the web view that passes Cloudflare's check. Null when that cannot be done (the plain request is used then). */
     static FaNet.Page browserFetch(String target) {
-        if (act == null || act.isFinishing() || readerBroken) return null;
+        if (act == null || act.isFinishing() || System.currentTimeMillis() < readerDownUntil) return null;
         synchronized (FETCH) {
             fwResult = null;
             CountDownLatch latch = new CountDownLatch(1);
             fwLatch = latch;
-            final String js = "(function(){var u=" + JSONObject.quote(target) + ";fetch(u,{credentials:'include',headers:{'Accept':'text/html,application/xhtml+xml'}})"
+            final String js = "(function(){var u=" + JSONObject.quote(target) + ";fetch(u,{credentials:'include',cache:'no-store',headers:{'Accept':'text/html,application/xhtml+xml'}})"
                 + ".then(function(r){return r.text().then(function(t){BRF.done(JSON.stringify({s:r.status,u:r.url,m:r.headers.get('cf-mitigated')||'',x:r.headers.get('cf-ray')||'',t:t}))})})"
                 + ".catch(function(e){BRF.done(JSON.stringify({s:0,e:String(e)}))})})()";
             try {
                 UI.post(() -> {
-                    try { startReader(); syncCookies(); runInReader(js, 0); } catch (RuntimeException e) { readerBroken = true; latch.countDown(); }
+                    try { startReader(); syncCookies(); runInReader(js, 0); } catch (RuntimeException e) { readerDown("page reader could not start"); latch.countDown(); }
                 });
-                if (!latch.await(25, TimeUnit.SECONDS)) { readerBroken = true; FaNet.log("page reader gave no answer in 25 s for " + FaNet.logPath(target) + ": switching to plain requests"); return null; }
+                if (!latch.await(25, TimeUnit.SECONDS)) { readerDown("page reader gave no answer in 25 s for " + FaNet.logPath(target)); return null; }
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 return null;
@@ -229,7 +255,7 @@ final class Fa {
                 fwLatch = null;
             }
             String raw = fwResult;
-            if (raw == null) return null;
+            if (raw == null) { if (System.currentTimeMillis() >= readerDownUntil) readerDown("page reader did not load for " + FaNet.logPath(target)); return null; }
             try {
                 JSONObject o = new JSONObject(raw);
                 int status = o.optInt("s", 0);
@@ -400,6 +426,7 @@ final class Fa {
 
         void close() {
             if (!finished) FaNet.log("window closed before it finished");
+            readerUp(); // whatever happened in the window, the next look at the site goes through the reader again
             if (!finished && mode == ACT && actResult == null) fail("Closed before it finished");
             finished = true;
             try { if (overlay != null && overlay.getParent() instanceof ViewGroup) ((ViewGroup) overlay.getParent()).removeView(overlay); } catch (RuntimeException ignored) { }
@@ -534,9 +561,14 @@ final class Fa {
                 }
                 return;
             }
-            boolean done = mode == LOGIN ? FaNet.connected() && !path.startsWith("/login") : !checking && cf != null;
-            FaNet.log(done ? "window finished and closed by itself" : "window stays open (" + (checking ? "still on the check" : mode == LOGIN ? "not signed in yet" : "no clearance cookie yet") + ")");
-            if (done) { finished = true; closeWin(); }
+            // the check is passed once a page of the site itself shows: Cloudflare does not always hand out a new clearance cookie
+            // (it may still have a good one, or let the window through without one), so the cookie is not waited for
+            boolean done = mode == LOGIN ? FaNet.connected() && !path.startsWith("/login") : !checking && !path.startsWith("/cdn-cgi/");
+            FaNet.log(done ? "window finished and closed by itself" : "window stays open (" + (checking ? "still on the check" : mode == LOGIN ? "not signed in yet" : "still on Cloudflare's own pages") + ")");
+            if (done) {
+                if (mode == VERIFY) { readerUp(); FaNet.passed(cf != null); } // the app is told now, so it does not wait to look again
+                finished = true; closeWin();
+            }
         }
 
         void finishWatch() {
