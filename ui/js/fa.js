@@ -9,7 +9,7 @@
  *
  * Favorites and upvotes in here are Board Roamer's own, saved on this device only. They are never sent to Fur Affinity.
  */
-import { kv, emit, voted } from './store.js';
+import { kv, emit, voted, S, on } from './store.js';
 import { sleep } from './util.js';
 import * as P from './fa-parse.js';
 import { isAndroid, native, isWeb } from './platform.js';
@@ -19,6 +19,8 @@ export const FA_ID = 'fa';
 /** Every build: the desktop app's sign-in window and proxy rules live in src/, the Android app's in Fa.java and FaNet.java. */
 /** Every build except the web app: a browser cannot keep Fur Affinity's pace and rules, or hold its sign-in. */
 export const faSupported = () => !isWeb();
+/** Fur Affinity is in use: this build can reach it and the person has the section turned on. Off means nothing is requested and nothing asks for a check. */
+export const faActive = () => faSupported() && !!S('faOn');
 
 export const faUrl = {
   front: () => P.FA_WEB + '/',
@@ -182,7 +184,7 @@ async function checkPassed(url) {
   }
 }
 async function startChallenge(url) {
-  if (faState.challenge || starting) return;
+  if (!faActive() || faState.challenge || starting) return;
   starting = true; // several requests can meet the same check at once: only the first one starts the watch
   try {
     await faStatus();
@@ -198,6 +200,7 @@ async function startChallenge(url) {
   clearInterval(pollTimer);
   let ticks = 0, probing = false;
   pollTimer = setInterval(async () => {
+    if (!faActive()) return (faLog('Fur Affinity turned off: check dropped'), endChallenge());
     await faStatus();
     if (faState.gen !== gen0) return (faLog(`session changed (${gen0} -> ${faState.gen}): check ended`), endChallenge());
     // the session can already have changed before this started watching, so the generation alone is not proof: look every few seconds
@@ -219,6 +222,9 @@ export function endChallenge() {
   waiters.splice(0).forEach((r) => r());
 }
 const untilClear = () => (faState.challenge ? new Promise((r) => waiters.push(r)) : Promise.resolve());
+// turning the section off drops a pending check at once: its banner goes and the requests waiting on it stop (faHtml throws)
+on('settings', (e) => e.detail?.key === 'faOn' && !S('faOn') && endChallenge());
+const offError = () => new FaError('Fur Affinity is turned off (Settings > Sources).', { off: true });
 
 async function once(url) {
   const wait = lastAt + GAP - Date.now();
@@ -241,9 +247,11 @@ async function once(url) {
  */
 export async function faHtml(url, { background = false, prio = background ? 2 : 0 } = {}) {
   for (let attempt = 0; ; ) {
+    if (!faActive()) throw offError();
     if (background && !backgroundOk()) throw new FaError('Paused: Fur Affinity asks apps to stay away while it is busy.', { paused: true });
     await untilClear();
-    const r = await serial(() => once(url), prio);
+    if (!faActive()) throw offError();
+    const r = await serial(() => (faActive() ? once(url) : Promise.reject(offError())), prio);
     if (r.via === 'challenge') {
       faLog(`${where(url)} answered with a Cloudflare check (HTTP ${r.res.status})`);
       await startChallenge(url);

@@ -2,6 +2,7 @@ import { h, ago, pretty, fmtNum, debounce, copyText } from './util.js';
 import { icon } from './icons.js';
 import { S, setS, subs, on, emit, tagc } from './store.js';
 import { getProvider, Feed } from './providers.js';
+import { faActive } from './fa.js';
 import { toast, segmented, confirmDlg } from './ui.js';
 import { openExternal } from './actions.js';
 import { showMenu, bindContext } from './ctxmenu.js';
@@ -17,6 +18,7 @@ let running = false;
 
 /* ================================================================== checking for new posts */
 export async function checkSub(f, { background = false } = {}) {
+  if (f.p === 'fa' && !faActive()) return false; // turned off: nothing is asked of Fur Affinity
   const had = f.newCount || 0; // subs.update changes f in place, so remember it now
   const prov = getProvider(f.p);
   const ratings = S('filters').ratings;
@@ -49,7 +51,7 @@ export async function checkSub(f, { background = false } = {}) {
 export async function refreshAll({ force = false, only = null } = {}) {
   if (running) return;
   const stale = (f) => !f.checked || Date.now() - f.checked > (f.p === 'fa' ? faStaleMs() : staleMs());
-  let list = (only || subs.all()).filter((f) => (force || f.p !== 'fa' || S('faFollowCheck')) && (force || stale(f))); // Fur Affinity artists are only checked unattended when the person turned that on
+  let list = (only || subs.all()).filter((f) => (f.p !== 'fa' || faActive()) && (force || f.p !== 'fa' || S('faFollowCheck')) && (force || stale(f))); // Fur Affinity turned off: its artists are never checked // Fur Affinity artists are only checked unattended when the person turned that on
   if (!force) {
     // unattended: at most a small batch of the longest-unchecked Fur Affinity artists per round, the rest wait for the next
     const fa = list.filter((f) => f.p === 'fa').sort((a, b) => (a.checked || 0) - (b.checked || 0)).slice(0, FA_BATCH);

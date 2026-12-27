@@ -26,7 +26,7 @@ import { folderCard } from './folders.js';
 import { follow, refreshAll } from './follows.js';
 import { parseToken } from './search.js';
 import { cachedImg } from './thumbcache.js';
-import { faState, faStatus, faLogin, faVerify, faWatchStart, faWatchNames, faUrl, faIndex, faLikes, faSupported, faBusy, faWatchAct, faName, faPosts, faLink, faLogText, faLogClear } from './fa.js';
+import { faState, faStatus, faLogin, faVerify, faWatchStart, faWatchNames, faUrl, faIndex, faLikes, faSupported, faActive, faBusy, faWatchAct, faName, faPosts, faLink, faLogText, faLogClear } from './fa.js';
 
 const enc = encodeURIComponent;
 const RATING_NAMES = [['s', 'General'], ['q', 'Mature'], ['e', 'Adult']];
@@ -48,7 +48,9 @@ export function initFaBanner() {
   banner = h('button', { class: 'fa-banner', hidden: true, onclick: () => faVerify(faState.challengeUrl).then(() => toast('Fur Affinity’s check opened here. Finish it; this closes by itself.', { ms: 4200 })) },
     h('i', { html: icon('info', 15) }), h('span', {}, 'Fur Affinity needs a quick check. ', h('b', {}, 'Tap to verify')));
   document.body.append(banner);
-  on('fa-state', () => (banner.hidden = !faState.challenge));
+  const paint = () => (banner.hidden = !(faState.challenge && faActive())); // Fur Affinity turned off: never a check banner
+  on('fa-state', paint);
+  on('settings', (e) => e.detail?.key === 'faOn' && paint());
 }
 
 /* ------------------------------------------------------------------ small parts */
@@ -200,7 +202,7 @@ function emptyOff(root, ctx) {
 
 /* ------------------------------------------------------------------ entry */
 export function renderFa(root, ctx) {
-  if (!faSupported() || !S('faOn')) return (emptyOff(root, ctx), null);
+  if (!faActive()) return (emptyOff(root, ctx), null);
   initFaBanner();
   faStatus();
   intro();
