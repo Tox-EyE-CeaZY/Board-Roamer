@@ -256,7 +256,10 @@ function parseHash() {
   const raw = location.hash.slice(1) || '/' + homeView();
   const [path, qstr = ''] = raw.split('?');
   const seg = path.split('/').filter(Boolean);
-  return { view: seg[0] || homeView(), id: seg[1], p: new URLSearchParams(qstr) };
+  const view = seg[0] || homeView();
+  // the web app shows nothing of Fur Affinity (it can't run there): an old link or tab lands on the Feed instead
+  if (view === 'fa' && !faSupported()) return { view: 'feed', id: undefined, p: new URLSearchParams() };
+  return { view, id: seg[1], p: new URLSearchParams(qstr) };
 }
 
 function roamHash(terms, filters, provId, post, mb, foryou) {

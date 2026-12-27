@@ -366,7 +366,8 @@ export const boards = {
 let subList = load('subs', []);
 const saveSubs = () => (save('subs', subList), emit('subs'));
 export const subs = {
-  all: () => subList,
+  // the web app doesn't show Fur Affinity follows (they stay stored and synced for the desktop and Android apps)
+  all: () => (window.__BR_WEB__ ? subList.filter((f) => f.p !== 'fa') : subList),
   get: (id) => subList.find((x) => x.id === id),
   find: (cred, tag) => subList.find((x) => x.p === cred && x.t === tag),
   add({ p, t, cat = 'artist' }) {

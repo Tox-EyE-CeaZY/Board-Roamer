@@ -53,7 +53,7 @@ async function hydratePins() {
   try {
     const want = [];
     const theirs = lastLists ? unpack(lastLists).boards : [];
-    for (const b of theirs) if (b.kind === 'pins' && boards.get(b.id)) for (const p of b.posts) if (!boards.has(b.id, postKey(p)) && !failedPins.has(postKey(p))) want.push([b.id, p]);
+    for (const b of theirs) if (b.kind === 'pins' && boards.get(b.id)) for (const p of b.posts) if (!boards.has(b.id, postKey(p)) && !failedPins.has(postKey(p)) && !(p.provider === 'fa' && window.__BR_WEB__)) want.push([b.id, p]);
     for (const [bid, p] of want.slice(0, 60)) {
       try {
         const post = await getProvider(p.provider).post(p.id);
