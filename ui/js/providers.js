@@ -28,8 +28,10 @@ function credsFor(prov) {
   return (S('creds') || {})[prov.credKey] || {};
 }
 
-export async function call(prov, url, { method = 'GET', body, retry = 1 } = {}) {
-  const c = credsFor(prov);
+const isAuthFail = (status, msg) => /AuthenticationFailure|invalid (api )?key|bad credentials/i.test(String(msg || '')) || status === 401;
+
+export async function call(prov, url, { method = 'GET', body, retry = 1, anon = false } = {}) {
+  const c = anon ? {} : credsFor(prov);
   const headers = { 'x-br-ua': S('ua') || `BoardRoamer/0.1 (by ${c.user || 'anonymous'})` };
   if (prov.auth === 'basic' && c.user && c.key) headers['x-br-auth'] = 'Basic ' + btoa(`${c.user}:${c.key}`);
   let r;
@@ -46,9 +48,15 @@ export async function call(prov, url, { method = 'GET', body, retry = 1 } = {}) 
   if (!r.ok || data?.success === false) {
     if ((r.status === 429 || r.status === 503) && retry > 0) {
       await new Promise((res) => setTimeout(res, 1600));
-      return call(prov, url, { method, body, retry: retry - 1 });
+      return call(prov, url, { method, body, retry: retry - 1, anon });
     }
     const msg = data?.message || data?.error || data?.reason || (r.status === 403 ? 'Access denied (403)' : r.status === 401 ? 'Authentication required (401)' : `HTTP ${r.status}`);
+    const sent = !anon && prov.auth === 'basic' && c.user && c.key;
+    if (sent && isAuthFail(r.status, msg)) {
+      // The saved login was rejected (stale or wrong key). Public reads work without it, so retry anonymously.
+      if (method === 'GET' && !prov.needsKey) return call(prov, url, { method, body, retry, anon: true });
+      throw new ApiError(`${prov.name} rejected your saved login. Re-enter your ${prov.name} username and API key in Settings.`, r.status);
+    }
     throw new ApiError(prov.needsKey && r.status === 401 ? `${prov.name} needs an API key — add it in Settings.` : String(msg), r.status);
   }
   if (data == null && text.trim()) {
