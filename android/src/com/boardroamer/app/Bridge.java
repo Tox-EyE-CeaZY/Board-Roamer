@@ -221,6 +221,29 @@ final class Bridge {
         });
     }
 
+    /** Clipboard text (the page's own long-press menu uses this, since native callout menus are turned off). */
+    @JavascriptInterface
+    public String paste() {
+        try {
+            final java.util.concurrent.atomic.AtomicReference<String> out = new java.util.concurrent.atomic.AtomicReference<>("");
+            final java.util.concurrent.CountDownLatch done = new java.util.concurrent.CountDownLatch(1);
+            a.runOnUiThread(() -> {
+                try {
+                    ClipboardManager cm = (ClipboardManager) a.getSystemService(Context.CLIPBOARD_SERVICE);
+                    if (cm != null && cm.hasPrimaryClip() && cm.getPrimaryClip().getItemCount() > 0) {
+                        CharSequence t = cm.getPrimaryClip().getItemAt(0).coerceToText(a);
+                        if (t != null) out.set(t.toString());
+                    }
+                } catch (Throwable ignored) { }
+                done.countDown();
+            });
+            done.await(1500, java.util.concurrent.TimeUnit.MILLISECONDS);
+            return out.get();
+        } catch (Throwable e) {
+            return "";
+        }
+    }
+
     @JavascriptInterface
     public void haptic(String kind) {
         a.runOnUiThread(() -> a.web.performHapticFeedback("heavy".equals(kind) ? HapticFeedbackConstants.LONG_PRESS : (Build.VERSION.SDK_INT >= 30 ? HapticFeedbackConstants.CONFIRM : HapticFeedbackConstants.KEYBOARD_TAP)));

@@ -253,6 +253,38 @@ document.addEventListener('pointerdown', (e) => {
     target.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: x, clientY: y, view: window, button: 2 }));
   }, LP_MS);
 }, true);
+/* Android turns the native edit callout off (the page does its own long-press), so text fields get their own Paste menu. */
+let fieldTimer = 0, fieldStart = null;
+const fieldCancel = () => { clearTimeout(fieldTimer); fieldStart = null; };
+document.addEventListener('pointerdown', (e) => {
+  fieldCancel();
+  if (!window.AndroidBridge?.paste || e.pointerType !== 'touch' || !e.isPrimary) return;
+  const f = e.target.closest?.('input:not([type=range]):not([type=checkbox]):not([type=radio]):not([type=number]):not([type=file]),textarea');
+  if (!f || f.readOnly || f.disabled) return;
+  fieldStart = { x: e.clientX, y: e.clientY };
+  fieldTimer = setTimeout(() => {
+    if (!fieldStart) return;
+    const { x, y } = fieldStart;
+    fieldStart = null;
+    haptic('heavy');
+    f.focus();
+    showMenu(x, y, [
+      { label: 'Paste', icon: 'copy', run: () => {
+        const t = String(window.AndroidBridge.paste() || '');
+        if (!t) return;
+        const s = f.selectionStart ?? f.value.length, en = f.selectionEnd ?? s;
+        f.setRangeText(f.type === 'password' || f.type === 'text' ? t.replace(/[\r\n]+/g, '') : t, s, en, 'end');
+        f.dispatchEvent(new Event('input', { bubbles: true }));
+      } },
+      { label: 'Select all', icon: 'check', run: () => { f.focus(); f.select(); } },
+    ]);
+  }, LP_MS);
+}, true);
+document.addEventListener('pointermove', (e) => {
+  if (fieldStart && Math.hypot(e.clientX - fieldStart.x, e.clientY - fieldStart.y) > LP_SLOP) fieldCancel();
+}, true);
+['pointerup', 'pointercancel'].forEach((t) => document.addEventListener(t, fieldCancel, true));
+
 document.addEventListener('pointermove', (e) => {
   if (lpStart && Math.hypot(e.clientX - lpStart.x, e.clientY - lpStart.y) > LP_SLOP) lpCancel();
 }, true);
